@@ -29,3 +29,9 @@ externalPort = 80
 [[ports]]
 localPort = 18641
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+ADMIN_API_KEY = "restaurant-admin-2024"
+VITE_ADMIN_API_KEY = "restaurant-admin-2024"

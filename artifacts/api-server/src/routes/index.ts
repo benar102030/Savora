@@ -12,15 +12,19 @@ import { requireAdminKey } from "../middlewares/adminAuth";
 const router: IRouter = Router();
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const CUSTOMER_PATHS = ["/orders", "/discounts/validate"];
+
+const PUBLIC_WRITE_PATTERNS = [
+  /^\/orders$/,
+  /^\/discounts\/validate\//,
+];
 
 function adminWriteGuard(req: Request, res: Response, next: NextFunction): void {
   if (!WRITE_METHODS.has(req.method)) {
     next();
     return;
   }
-  const isCustomerPath = CUSTOMER_PATHS.some(p => req.path.startsWith(p));
-  if (isCustomerPath) {
+  const isPublic = PUBLIC_WRITE_PATTERNS.some(p => p.test(req.path));
+  if (isPublic) {
     next();
     return;
   }

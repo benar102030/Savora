@@ -4,6 +4,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/hooks/use-cart";
+import { setDefaultHeaders } from "@workspace/api-client-react";
+
+const adminKey = import.meta.env.VITE_ADMIN_API_KEY as string | undefined;
+if (adminKey) {
+  setDefaultHeaders({ "x-admin-key": adminKey });
+}
 
 // Admin
 import DashboardPage from "@/pages/admin/dashboard";
@@ -32,13 +38,8 @@ const queryClient = new QueryClient({
 function Router() {
   return (
     <Switch>
-      {/* Customer Route */}
       <Route path="/menu/:tableId" component={CustomerMenuPage} />
-      
-      {/* Kitchen Route */}
       <Route path="/kitchen" component={KitchenPage} />
-      
-      {/* Admin Routes */}
       <Route path="/admin" component={DashboardPage} />
       <Route path="/admin/menu" component={MenuItemsPage} />
       <Route path="/admin/categories" component={CategoriesPage} />
@@ -46,13 +47,10 @@ function Router() {
       <Route path="/admin/employees" component={EmployeesPage} />
       <Route path="/admin/discounts" component={DiscountsPage} />
       <Route path="/admin/reports" component={ReportsPage} />
-      
-      {/* Default redirect to admin for now, normally would be a landing page */}
       <Route path="/" component={() => {
         window.location.href = "/admin";
         return null;
       }} />
-      
       <Route component={NotFound} />
     </Switch>
   );
