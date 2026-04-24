@@ -5,7 +5,7 @@ import {
   CreateOrderBody, UpdateOrderStatusBody, UpdateOrderStatusParams,
   GetOrderParams, ListOrdersQueryParams
 } from "@workspace/api-zod";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, gte, lte } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -71,6 +71,14 @@ router.get("/orders", async (req, res) => {
     const conditions = [];
     if (query.status) conditions.push(eq(ordersTable.status, query.status));
     if (query.tableId !== undefined) conditions.push(eq(ordersTable.tableId, query.tableId));
+    if (query.date) {
+      const start = new Date(query.date);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      conditions.push(gte(ordersTable.createdAt, start));
+      conditions.push(lte(ordersTable.createdAt, end));
+    }
 
     const orders = await db
       .select()

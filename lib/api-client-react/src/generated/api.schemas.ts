@@ -376,7 +376,7 @@ export type ExportReportsPeriod =
 
 export const ExportReportsPeriod = {
   today: "today",
-  week: "week",
-  month: "month",
+  weekly: "weekly",
+  monthly: "monthly",
   all: "all",
 } as const;

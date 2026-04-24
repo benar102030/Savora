@@ -2,10 +2,29 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { ordersTable, orderItemsTable, menuItemsTable, restaurantTablesTable } from "@workspace/db";
 import { GetReportSummaryQueryParams, GetTopItemsQueryParams } from "@workspace/api-zod";
-import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
+import { eq, and, gte, lte, sql, desc, inArray } from "drizzle-orm";
 import * as XLSX from "xlsx";
 
 const router: IRouter = Router();
+
+function getPeriodStartDate(period?: string): Date | undefined {
+  const now = new Date();
+  if (period === "today") {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  } else if (period === "weekly") {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 7);
+    return d;
+  } else if (period === "monthly") {
+    const d = new Date(now);
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  return undefined;
+}
 
 router.get("/reports/today", async (req, res) => {
   try {
@@ -55,20 +74,7 @@ router.get("/reports/today", async (req, res) => {
 router.get("/reports/summary", async (req, res) => {
   try {
     const query = GetReportSummaryQueryParams.parse(req.query);
-    const now = new Date();
-    let startDate: Date | undefined;
-
-    if (query.period === "today") {
-      startDate = new Date(now);
-      startDate.setHours(0, 0, 0, 0);
-    } else if (query.period === "weekly") {
-      startDate = new Date(now);
-      startDate.setDate(startDate.getDate() - 7);
-    } else if (query.period === "monthly") {
-      startDate = new Date(now);
-      startDate.setDate(1);
-      startDate.setHours(0, 0, 0, 0);
-    }
+    const startDate = getPeriodStartDate(query.period);
 
     const orders = await db.select().from(ordersTable)
       .where(startDate ? gte(ordersTable.createdAt, startDate) : undefined);
@@ -216,20 +222,7 @@ router.get("/reports/dashboard", async (req, res) => {
 router.get("/reports/export", async (req, res) => {
   try {
     const { period } = req.query as { period?: string };
-    const now = new Date();
-    let startDate: Date | undefined;
-
-    if (period === "today") {
-      startDate = new Date(now);
-      startDate.setHours(0, 0, 0, 0);
-    } else if (period === "weekly") {
-      startDate = new Date(now);
-      startDate.setDate(startDate.getDate() - 7);
-    } else if (period === "monthly") {
-      startDate = new Date(now);
-      startDate.setDate(1);
-      startDate.setHours(0, 0, 0, 0);
-    }
+    const startDate = getPeriodStartDate(period);
 
     const orders = await db
       .select({
@@ -249,16 +242,21 @@ router.get("/reports/export", async (req, res) => {
       .where(startDate ? gte(ordersTable.createdAt, startDate) : undefined)
       .orderBy(desc(ordersTable.createdAt));
 
-    const orderItems = await db
-      .select({
-        orderId: orderItemsTable.orderId,
-        nameEn: menuItemsTable.nameEn,
-        nameKu: menuItemsTable.nameKu,
-        quantity: orderItemsTable.quantity,
-        unitPrice: orderItemsTable.unitPrice,
-      })
-      .from(orderItemsTable)
-      .leftJoin(menuItemsTable, eq(orderItemsTable.menuItemId, menuItemsTable.id));
+    const orderIds = orders.map(o => o.orderId);
+
+    const orderItems = orderIds.length > 0
+      ? await db
+          .select({
+            orderId: orderItemsTable.orderId,
+            nameEn: menuItemsTable.nameEn,
+            nameKu: menuItemsTable.nameKu,
+            quantity: orderItemsTable.quantity,
+            unitPrice: orderItemsTable.unitPrice,
+          })
+          .from(orderItemsTable)
+          .leftJoin(menuItemsTable, eq(orderItemsTable.menuItemId, menuItemsTable.id))
+          .where(inArray(orderItemsTable.orderId, orderIds))
+      : [];
 
     const ordersWs = XLSX.utils.json_to_sheet(
       orders.map(o => ({

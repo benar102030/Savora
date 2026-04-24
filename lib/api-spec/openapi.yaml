@@ -603,7 +603,7 @@ paths:
           name: period
           schema:
             type: string
-            enum: [today, week, month, all]
+            enum: [today, weekly, monthly, all]
           required: false
           description: Time period for the report
       responses:

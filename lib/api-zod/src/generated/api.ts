@@ -784,7 +784,7 @@ export const GetDashboardResponse = zod.object({
  */
 export const ExportReportsQueryParams = zod.object({
   period: zod
-    .enum(["today", "week", "month", "all"])
+    .enum(["today", "weekly", "monthly", "all"])
     .optional()
     .describe("Time period for the report"),
 });
