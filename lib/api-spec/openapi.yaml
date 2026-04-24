@@ -3,20 +3,34 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: QR Restaurant Ordering System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: tables
+    description: Restaurant table management
+  - name: categories
+    description: Menu category management
+  - name: menu-items
+    description: Menu item management
+  - name: orders
+    description: Order management
+  - name: employees
+    description: Employee management
+  - name: discounts
+    description: Discount code management
+  - name: reports
+    description: Sales reports and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +38,561 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Restaurant Tables
+  /tables:
+    get:
+      operationId: listTables
+      tags: [tables]
+      summary: List all tables
+      responses:
+        "200":
+          description: List of tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestaurantTable"
+    post:
+      operationId: createTable
+      tags: [tables]
+      summary: Create a new table
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTableBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantTable"
+
+  /tables/{id}:
+    get:
+      operationId: getTable
+      tags: [tables]
+      summary: Get a table by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Table
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantTable"
+    put:
+      operationId: updateTable
+      tags: [tables]
+      summary: Update a table
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTableBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantTable"
+    delete:
+      operationId: deleteTable
+      tags: [tables]
+      summary: Delete a table
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Menu Categories
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a new category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    put:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Menu Items
+  /menu-items:
+    get:
+      operationId: listMenuItems
+      tags: [menu-items]
+      summary: List menu items
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+        - name: available
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of menu items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MenuItem"
+    post:
+      operationId: createMenuItem
+      tags: [menu-items]
+      summary: Create a new menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMenuItemBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+
+  /menu-items/{id}:
+    get:
+      operationId: getMenuItem
+      tags: [menu-items]
+      summary: Get a menu item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Menu item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+    put:
+      operationId: updateMenuItem
+      tags: [menu-items]
+      summary: Update a menu item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMenuItemBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+    delete:
+      operationId: deleteMenuItem
+      tags: [menu-items]
+      summary: Delete a menu item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Orders
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [new, preparing, ready, delivered, cancelled]
+        - name: tableId
+          in: query
+          schema:
+            type: integer
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create a new order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get an order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    patch:
+      operationId: updateOrderStatus
+      tags: [orders]
+      summary: Update order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrderStatusBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  # Employees
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List employees
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create an employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    put:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update an employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      summary: Delete an employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Discount Codes
+  /discounts:
+    get:
+      operationId: listDiscounts
+      tags: [discounts]
+      summary: List discount codes
+      responses:
+        "200":
+          description: List of discount codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiscountCode"
+    post:
+      operationId: createDiscount
+      tags: [discounts]
+      summary: Create a discount code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDiscountBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountCode"
+
+  /discounts/{id}:
+    delete:
+      operationId: deleteDiscount
+      tags: [discounts]
+      summary: Delete a discount code
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /discounts/validate/{code}:
+    get:
+      operationId: validateDiscount
+      tags: [discounts]
+      summary: Validate a discount code
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Discount code details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountCode"
+        "404":
+          description: Code not found or invalid
+
+  # Reports
+  /reports/today:
+    get:
+      operationId: getTodayReport
+      tags: [reports]
+      summary: Get today's sales report
+      responses:
+        "200":
+          description: Today's report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayReport"
+
+  /reports/summary:
+    get:
+      operationId: getReportSummary
+      tags: [reports]
+      summary: Get report summary (today, weekly, monthly)
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [today, weekly, monthly, all]
+      responses:
+        "200":
+          description: Report summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
+
+  /reports/top-items:
+    get:
+      operationId: getTopItems
+      tags: [reports]
+      summary: Get top selling menu items
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Top selling items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopItem"
+
+  /reports/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [reports]
+      summary: Get admin dashboard summary
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +603,564 @@ components:
       required:
         - status
 
+    RestaurantTable:
+      type: object
+      properties:
+        id:
+          type: integer
+        tableNumber:
+          type: integer
+        name:
+          type: string
+        capacity:
+          type: integer
+        isActive:
+          type: boolean
+        qrCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tableNumber
+        - name
+        - capacity
+        - isActive
+        - createdAt
+
+    CreateTableBody:
+      type: object
+      properties:
+        tableNumber:
+          type: integer
+        name:
+          type: string
+        capacity:
+          type: integer
+      required:
+        - tableNumber
+        - name
+        - capacity
+
+    UpdateTableBody:
+      type: object
+      properties:
+        tableNumber:
+          type: integer
+        name:
+          type: string
+        capacity:
+          type: integer
+        isActive:
+          type: boolean
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+        isActive:
+          type: boolean
+      required:
+        - id
+        - nameKu
+        - nameAr
+        - nameEn
+        - sortOrder
+        - isActive
+
+    CreateCategoryBody:
+      type: object
+      properties:
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - nameKu
+        - nameAr
+        - nameEn
+
+    UpdateCategoryBody:
+      type: object
+      properties:
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+        isActive:
+          type: boolean
+
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        categoryId:
+          type: integer
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        descriptionKu:
+          type: string
+        descriptionAr:
+          type: string
+        descriptionEn:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        preparationTime:
+          type: integer
+        isAvailable:
+          type: boolean
+        sortOrder:
+          type: integer
+        category:
+          $ref: "#/components/schemas/Category"
+      required:
+        - id
+        - categoryId
+        - nameKu
+        - nameAr
+        - nameEn
+        - price
+        - isAvailable
+        - sortOrder
+
+    CreateMenuItemBody:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        descriptionKu:
+          type: string
+        descriptionAr:
+          type: string
+        descriptionEn:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        preparationTime:
+          type: integer
+        sortOrder:
+          type: integer
+      required:
+        - categoryId
+        - nameKu
+        - nameAr
+        - nameEn
+        - price
+
+    UpdateMenuItemBody:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        descriptionKu:
+          type: string
+        descriptionAr:
+          type: string
+        descriptionEn:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        preparationTime:
+          type: integer
+        isAvailable:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        menuItemId:
+          type: integer
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        notes:
+          type: string
+        menuItem:
+          $ref: "#/components/schemas/MenuItem"
+      required:
+        - id
+        - orderId
+        - menuItemId
+        - quantity
+        - unitPrice
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        tableId:
+          type: integer
+        tableNumber:
+          type: integer
+        customerPhone:
+          type: string
+        customerName:
+          type: string
+        notes:
+          type: string
+        status:
+          type: string
+          enum: [new, preparing, ready, delivered, cancelled]
+        paymentMethod:
+          type: string
+          enum: [cash, online]
+        discountCode:
+          type: string
+        discountAmount:
+          type: number
+        subtotal:
+          type: number
+        total:
+          type: number
+        estimatedTime:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        table:
+          $ref: "#/components/schemas/RestaurantTable"
+      required:
+        - id
+        - tableId
+        - tableNumber
+        - status
+        - paymentMethod
+        - subtotal
+        - total
+        - createdAt
+        - updatedAt
+        - items
+
+    CreateOrderBody:
+      type: object
+      properties:
+        tableId:
+          type: integer
+        customerPhone:
+          type: string
+        customerName:
+          type: string
+        notes:
+          type: string
+        paymentMethod:
+          type: string
+          enum: [cash, online]
+        discountCode:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              menuItemId:
+                type: integer
+              quantity:
+                type: integer
+              notes:
+                type: string
+            required:
+              - menuItemId
+              - quantity
+      required:
+        - tableId
+        - paymentMethod
+        - items
+
+    UpdateOrderStatusBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [new, preparing, ready, delivered, cancelled]
+        estimatedTime:
+          type: integer
+      required:
+        - status
+
+    Employee:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, kitchen, waiter]
+        phone:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - role
+        - isActive
+        - createdAt
+
+    CreateEmployeeBody:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, kitchen, waiter]
+        phone:
+          type: string
+      required:
+        - name
+        - role
+
+    UpdateEmployeeBody:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, kitchen, waiter]
+        phone:
+          type: string
+        isActive:
+          type: boolean
+
+    DiscountCode:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        type:
+          type: string
+          enum: [percentage, fixed]
+        value:
+          type: number
+        maxUses:
+          type: integer
+        usedCount:
+          type: integer
+        isActive:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - code
+        - type
+        - value
+        - usedCount
+        - isActive
+        - createdAt
+
+    CreateDiscountBody:
+      type: object
+      properties:
+        code:
+          type: string
+        type:
+          type: string
+          enum: [percentage, fixed]
+        value:
+          type: number
+        maxUses:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - code
+        - type
+        - value
+
+    DayReport:
+      type: object
+      properties:
+        date:
+          type: string
+        totalOrders:
+          type: integer
+        completedOrders:
+          type: integer
+        cancelledOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        averageOrderValue:
+          type: number
+        hourlyBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              hour:
+                type: integer
+              orders:
+                type: integer
+              revenue:
+                type: number
+            required:
+              - hour
+              - orders
+              - revenue
+      required:
+        - date
+        - totalOrders
+        - completedOrders
+        - cancelledOrders
+        - totalRevenue
+        - averageOrderValue
+        - hourlyBreakdown
+
+    ReportSummary:
+      type: object
+      properties:
+        period:
+          type: string
+        totalOrders:
+          type: integer
+        completedOrders:
+          type: integer
+        cancelledOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        averageOrderValue:
+          type: number
+      required:
+        - period
+        - totalOrders
+        - completedOrders
+        - cancelledOrders
+        - totalRevenue
+        - averageOrderValue
+
+    TopItem:
+      type: object
+      properties:
+        menuItemId:
+          type: integer
+        nameKu:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        totalOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        imageUrl:
+          type: string
+      required:
+        - menuItemId
+        - nameKu
+        - nameAr
+        - nameEn
+        - totalOrders
+        - totalRevenue
+
+    DashboardSummary:
+      type: object
+      properties:
+        todayOrders:
+          type: integer
+        todayRevenue:
+          type: number
+        activeOrders:
+          type: integer
+        newOrders:
+          type: integer
+        preparingOrders:
+          type: integer
+        readyOrders:
+          type: integer
+        totalTables:
+          type: integer
+        totalMenuItems:
+          type: integer
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+      required:
+        - todayOrders
+        - todayRevenue
+        - activeOrders
+        - newOrders
+        - preparingOrders
+        - readyOrders
+        - totalTables
+        - totalMenuItems
+        - recentOrders
