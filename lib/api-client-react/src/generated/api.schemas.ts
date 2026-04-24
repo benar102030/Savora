@@ -363,3 +363,20 @@ export const GetReportSummaryPeriod = {
 export type GetTopItemsParams = {
   limit?: number;
 };
+
+export type ExportReportsParams = {
+  /**
+   * Time period for the report
+   */
+  period?: ExportReportsPeriod;
+};
+
+export type ExportReportsPeriod =
+  (typeof ExportReportsPeriod)[keyof typeof ExportReportsPeriod];
+
+export const ExportReportsPeriod = {
+  today: "today",
+  week: "week",
+  month: "month",
+  all: "all",
+} as const;

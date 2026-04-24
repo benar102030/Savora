@@ -21,8 +21,8 @@ export default function CustomerMenuPage() {
   const { tableId } = useParams();
   const tId = parseInt(tableId || "1");
   const { toast } = useToast();
-  const { getLocalName, getLocalDescription, isRtl } = useLanguage();
-  const { items, addItem, removeItem, updateQuantity, subtotal, total, discountAmount, setDiscountAmount, setDiscountCode, discountCode, clearCart } = useCart();
+  const { t, getLocalName, getLocalDescription, isRtl } = useLanguage();
+  const { items, addItem, updateQuantity, subtotal, total, discountAmount, setDiscountAmount, setDiscountCode, discountCode, clearCart } = useCart();
 
   const { data: table, isLoading: isTableLoading } = useGetTable(tId);
   const { data: categories, isLoading: isCategoriesLoading } = useListCategories();
@@ -37,7 +37,7 @@ export default function CustomerMenuPage() {
   const [discountInput, setDiscountInput] = useState("");
   const [discountError, setDiscountError] = useState("");
   const [isValidatingDiscount, setIsValidatingDiscount] = useState(false);
-  
+
   const [checkoutData, setCheckoutData] = useState<{
     customerName: string;
     customerPhone: string;
@@ -79,7 +79,7 @@ export default function CustomerMenuPage() {
       const res = await fetch(`/api/discounts/validate/${encodeURIComponent(discountInput.toUpperCase())}`);
       if (!res.ok) {
         const err = await res.json();
-        setDiscountError(err.error || "Invalid discount code");
+        setDiscountError(err.error || t("Invalid discount code"));
         setDiscountAmount(0);
         setDiscountCode(undefined);
       } else {
@@ -93,10 +93,10 @@ export default function CustomerMenuPage() {
         setDiscountAmount(amount);
         setDiscountCode(discountInput.toUpperCase());
         setDiscountError("");
-        toast({ title: "Discount applied!", description: `Saved ${formatIQD(amount)}` });
+        toast({ title: t("Discount applied!") || "Discount applied!", description: `${t("Saved") || "Saved"} ${formatIQD(amount)}` });
       }
     } catch {
-      setDiscountError("Failed to validate code");
+      setDiscountError(t("Failed to validate code") || "Failed to validate code");
     } finally {
       setIsValidatingDiscount(false);
     }
@@ -126,7 +126,7 @@ export default function CustomerMenuPage() {
         setIsSuccessOpen(true);
       },
       onError: () => {
-        toast({ variant: "destructive", title: "Order failed", description: "Please try again" });
+        toast({ variant: "destructive", title: t("Order failed") || "Order failed", description: t("Please try again") || "Please try again" });
       }
     });
   };
@@ -139,18 +139,18 @@ export default function CustomerMenuPage() {
   if (!table.isActive) return (
     <div className="flex h-screen items-center justify-center flex-col gap-4 text-center p-6">
       <UtensilsCrossed className="h-16 w-16 text-muted-foreground" />
-      <h1 className="text-2xl font-bold">Table Unavailable</h1>
-      <p>Please contact staff for assistance.</p>
+      <h1 className="text-2xl font-bold">{t("Table Unavailable") || "Table Unavailable"}</h1>
+      <p>{t("Please contact staff") || "Please contact staff for assistance."}</p>
     </div>
   );
 
   return (
     <CustomerLayout>
-      <div className="py-6">
+      <div className="py-6" dir={isRtl ? "rtl" : "ltr"}>
         <div className="flex items-center justify-between mb-8 px-2">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">QR Menu</h1>
-            <p className="text-muted-foreground mt-1">Table {table.tableNumber} {table.name && `• ${table.name}`}</p>
+            <p className="text-muted-foreground mt-1">{t("Table") || "Table"} {table.tableNumber} {table.name && `• ${table.name}`}</p>
           </div>
         </div>
 
@@ -158,7 +158,7 @@ export default function CustomerMenuPage() {
           <div className="relative">
             <Search className={`absolute ${isRtl ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground`} />
             <Input
-              placeholder="Search menu..."
+              placeholder={t("Search menu...")}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className={`${isRtl ? 'pr-9' : 'pl-9'} bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary`}
@@ -180,7 +180,7 @@ export default function CustomerMenuPage() {
                     : 'bg-card text-card-foreground border-border hover:bg-muted'
                 }`}
               >
-                {cat.icon && <span className="mr-2">{cat.icon}</span>}
+                {cat.icon && <span className={isRtl ? "ml-2" : "mr-2"}>{cat.icon}</span>}
                 {getLocalName(cat)}
               </button>
             ))}
@@ -192,7 +192,7 @@ export default function CustomerMenuPage() {
             [1,2,3,4].map(i => <Skeleton key={i} className="h-32 w-full rounded-xl" />)
           ) : filteredItems.length === 0 ? (
             <div className="col-span-full py-12 text-center text-muted-foreground">
-              No items found.
+              {t("No items found") || "No items found."}
             </div>
           ) : (
             filteredItems.map(item => (
@@ -205,21 +205,21 @@ export default function CustomerMenuPage() {
                   )}
                   <div className="flex-1 p-4 flex flex-col justify-between">
                     <div>
-                      <div className="flex justify-between items-start">
+                      <div className={`flex justify-between items-start ${isRtl ? 'flex-row-reverse' : ''}`}>
                         <h3 className="font-bold text-lg leading-tight">{getLocalName(item)}</h3>
-                        <span className="font-semibold text-primary shrink-0 ml-2">{formatIQD(Number(item.price))}</span>
+                        <span className="font-semibold text-primary shrink-0 mx-2">{formatIQD(Number(item.price))}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{getLocalDescription(item)}</p>
                     </div>
-                    <div className="flex items-center justify-between mt-4">
+                    <div className={`flex items-center justify-between mt-4 ${isRtl ? 'flex-row-reverse' : ''}`}>
                       <div className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {item.preparationTime} min
+                        <Clock className="h-3 w-3" /> {item.preparationTime} {t("min") || "min"}
                       </div>
                       <Button size="sm" onClick={() => {
                         addItem(item);
-                        toast({ title: "Added to cart", description: getLocalName(item), duration: 2000 });
+                        toast({ title: t("Added to cart") || "Added to cart", description: getLocalName(item), duration: 2000 });
                       }}>
-                        <Plus className="h-4 w-4" /> Add
+                        <Plus className="h-4 w-4" /> {t("Add") || "Add"}
                       </Button>
                     </div>
                   </div>
@@ -231,9 +231,9 @@ export default function CustomerMenuPage() {
       </div>
 
       {items.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/90 backdrop-blur-md border-t border-border shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] z-50">
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/90 backdrop-blur-md border-t border-border shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] z-50" dir={isRtl ? "rtl" : "ltr"}>
           <div className="container max-w-4xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-4">
+            <div className={`flex items-center gap-4 ${isRtl ? 'flex-row-reverse' : ''}`}>
               <div className="bg-primary text-primary-foreground h-12 w-12 rounded-full flex items-center justify-center font-bold text-lg relative shadow-md">
                 <ShoppingBag className="h-5 w-5" />
                 <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground h-5 w-5 text-xs rounded-full flex items-center justify-center">
@@ -241,24 +241,24 @@ export default function CustomerMenuPage() {
                 </span>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground font-medium">Total</p>
+                <p className="text-sm text-muted-foreground font-medium">{t("Total")}</p>
                 <p className="font-bold text-xl">{formatIQD(total)}</p>
               </div>
             </div>
 
             <Sheet open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
               <SheetTrigger asChild>
-                <Button size="lg" className="px-8 shadow-lg shadow-primary/25 rounded-full">Checkout</Button>
+                <Button size="lg" className="px-8 shadow-lg shadow-primary/25 rounded-full">{t("Checkout")}</Button>
               </SheetTrigger>
               <SheetContent side={isRtl ? "left" : "right"} className="w-full sm:max-w-md flex flex-col h-full bg-background p-0" dir={isRtl ? "rtl" : "ltr"}>
                 <div className="p-6 border-b shrink-0 bg-muted/20">
-                  <SheetTitle className="text-2xl font-bold">Your Order</SheetTitle>
+                  <SheetTitle className="text-2xl font-bold">{t("Your Order")}</SheetTitle>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6">
                   <div className="space-y-6">
                     <div>
-                      <h3 className="font-semibold mb-4 text-muted-foreground uppercase text-xs tracking-wider">Items</h3>
+                      <h3 className="font-semibold mb-4 text-muted-foreground uppercase text-xs tracking-wider">{t("Items") || "Items"}</h3>
                       <div className="space-y-4">
                         {items.map(item => (
                           <div key={item.menuItem.id} className="flex gap-4">
@@ -268,7 +268,7 @@ export default function CustomerMenuPage() {
                               <button onClick={() => updateQuantity(item.menuItem.id, item.quantity - 1)} className="p-1 hover:bg-background rounded"><Minus className="h-3 w-3" /></button>
                             </div>
                             <div className="flex-1">
-                              <div className="flex justify-between">
+                              <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}>
                                 <p className="font-medium">{getLocalName(item.menuItem)}</p>
                                 <p className="font-semibold">{formatIQD(Number(item.menuItem.price) * item.quantity)}</p>
                               </div>
@@ -280,35 +280,35 @@ export default function CustomerMenuPage() {
 
                     <div className="border-t pt-6 space-y-4">
                       <div className="flex gap-2">
-                        <Input placeholder="Discount code" value={discountInput} onChange={e => setDiscountInput(e.target.value)} className="bg-muted/50" />
-                        <Button variant="outline" onClick={handleApplyDiscount} disabled={isValidatingDiscount}><Tag className="h-4 w-4 mr-2" /> Apply</Button>
+                        <Input placeholder={t("Discount code") || "Discount code"} value={discountInput} onChange={e => setDiscountInput(e.target.value)} className="bg-muted/50" />
+                        <Button variant="outline" onClick={handleApplyDiscount} disabled={isValidatingDiscount}><Tag className="h-4 w-4 mr-2" /> {t("Apply") || "Apply"}</Button>
                       </div>
                       {discountError && <p className="text-xs text-destructive">{discountError}</p>}
                     </div>
 
                     <div className="border-t pt-6 space-y-4">
                       <div className="space-y-2">
-                        <Label>Name (Optional)</Label>
+                        <Label>{t("Name") || "Name"} ({t("Optional") || "Optional"})</Label>
                         <Input value={checkoutData.customerName} onChange={e => setCheckoutData({...checkoutData, customerName: e.target.value})} className="bg-muted/50" />
                       </div>
                       <div className="space-y-2">
-                        <Label>Phone Number</Label>
+                        <Label>{t("Phone Number") || "Phone Number"}</Label>
                         <Input value={checkoutData.customerPhone} onChange={e => setCheckoutData({...checkoutData, customerPhone: e.target.value})} type="tel" className="bg-muted/50" placeholder="+964" />
                       </div>
                       <div className="space-y-2">
-                        <Label>Special Notes</Label>
-                        <Textarea value={checkoutData.notes} onChange={e => setCheckoutData({...checkoutData, notes: e.target.value})} className="bg-muted/50" placeholder="e.g., No onions" />
+                        <Label>{t("Special Notes") || "Special Notes"}</Label>
+                        <Textarea value={checkoutData.notes} onChange={e => setCheckoutData({...checkoutData, notes: e.target.value})} className="bg-muted/50" placeholder={t("Notes placeholder") || "e.g., No onions"} />
                       </div>
                       <div className="space-y-3 pt-2">
-                        <Label>Payment Method</Label>
+                        <Label>{t("Payment Method") || "Payment Method"}</Label>
                         <RadioGroup value={checkoutData.paymentMethod} onValueChange={(v) => setCheckoutData({...checkoutData, paymentMethod: v as CreateOrderBodyPaymentMethod})}>
                           <div className="flex items-center space-x-2 bg-card border rounded-lg p-3 cursor-pointer hover:border-primary">
                             <RadioGroupItem value={CreateOrderBodyPaymentMethod.cash} id="cash" />
-                            <Label htmlFor="cash" className="cursor-pointer font-medium ml-2">Cash</Label>
+                            <Label htmlFor="cash" className="cursor-pointer font-medium ml-2">{t("Cash")}</Label>
                           </div>
                           <div className="flex items-center space-x-2 bg-card border rounded-lg p-3 cursor-pointer hover:border-primary">
                             <RadioGroupItem value={CreateOrderBodyPaymentMethod.online} id="online" />
-                            <Label htmlFor="online" className="cursor-pointer font-medium ml-2">Online Payment</Label>
+                            <Label htmlFor="online" className="cursor-pointer font-medium ml-2">{t("Online Payment")}</Label>
                           </div>
                         </RadioGroup>
                       </div>
@@ -318,12 +318,12 @@ export default function CustomerMenuPage() {
 
                 <div className="p-6 bg-muted/20 border-t shrink-0">
                   <div className="space-y-2 mb-4 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{formatIQD(subtotal)}</span></div>
-                    {discountAmount > 0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>-{formatIQD(discountAmount)}</span></div>}
-                    <div className="flex justify-between font-bold text-lg pt-2 border-t mt-2"><span>Total</span><span>{formatIQD(total)}</span></div>
+                    <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatIQD(subtotal)}</span></div>
+                    {discountAmount > 0 && <div className={`flex justify-between text-green-600 ${isRtl ? 'flex-row-reverse' : ''}`}><span>{t("Discount")}</span><span>-{formatIQD(discountAmount)}</span></div>}
+                    <div className={`flex justify-between font-bold text-lg pt-2 border-t mt-2 ${isRtl ? 'flex-row-reverse' : ''}`}><span>{t("Total")}</span><span>{formatIQD(total)}</span></div>
                   </div>
                   <Button className="w-full" size="lg" onClick={handleSubmitOrder} disabled={createOrder.isPending || !checkoutData.customerPhone}>
-                    {createOrder.isPending ? "Processing..." : "Place Order"}
+                    {createOrder.isPending ? (t("Processing...") || "Processing...") : t("Place Order")}
                   </Button>
                 </div>
               </SheetContent>
@@ -333,17 +333,17 @@ export default function CustomerMenuPage() {
       )}
 
       <Dialog open={isSuccessOpen} onOpenChange={setIsSuccessOpen}>
-        <DialogContent className="sm:max-w-md text-center p-8">
+        <DialogContent className="sm:max-w-md text-center p-8" dir={isRtl ? "rtl" : "ltr"}>
           <div className="mx-auto w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
             <CheckCircle2 className="w-10 h-10" />
           </div>
-          <DialogTitle className="text-2xl mb-2 text-center">Order Confirmed!</DialogTitle>
-          <p className="text-muted-foreground mb-6">Your order has been sent to the kitchen.</p>
+          <DialogTitle className="text-2xl mb-2 text-center">{t("Order Confirmed!")}</DialogTitle>
+          <p className="text-muted-foreground mb-6">{t("Your order has been sent to the kitchen.") || "Your order has been sent to the kitchen."}</p>
           <div className="bg-muted p-4 rounded-lg mb-6 text-sm text-left mx-auto max-w-xs w-full">
-            <div className="flex justify-between mb-1"><span className="text-muted-foreground">Order Number:</span> <span className="font-bold">#{successData?.id}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Estimated Time:</span> <span className="font-bold">~{successData?.estimatedTime || 15} mins</span></div>
+            <div className={`flex justify-between mb-1 ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Order Number") || "Order Number"}:</span> <span className="font-bold">#{successData?.id}</span></div>
+            <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Estimated Time") || "Estimated Time"}:</span> <span className="font-bold">~{successData?.estimatedTime || 15} {t("min") || "min"}</span></div>
           </div>
-          <Button className="w-full" onClick={() => setIsSuccessOpen(false)}>Back to Menu</Button>
+          <Button className="w-full" onClick={() => setIsSuccessOpen(false)}>{t("Back to Menu")}</Button>
         </DialogContent>
       </Dialog>
     </CustomerLayout>

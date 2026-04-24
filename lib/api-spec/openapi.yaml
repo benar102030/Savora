@@ -593,6 +593,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
 
+  /reports/export:
+    get:
+      operationId: exportReports
+      tags: [reports]
+      summary: Export orders report as Excel file
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [today, week, month, all]
+          required: false
+          description: Time period for the report
+      responses:
+        "200":
+          description: Excel file download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
 components:
   schemas:
     HealthStatus:

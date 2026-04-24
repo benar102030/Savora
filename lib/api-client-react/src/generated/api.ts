@@ -28,6 +28,7 @@ import type {
   DayReport,
   DiscountCode,
   Employee,
+  ExportReportsParams,
   GetReportSummaryParams,
   GetTopItemsParams,
   HealthStatus,
@@ -2665,6 +2666,100 @@ export function useGetDashboard<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDashboardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export orders report as Excel file
+ */
+export const getExportReportsUrl = (params?: ExportReportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/export?${stringifiedParams}`
+    : `/api/reports/export`;
+};
+
+export const exportReports = async (
+  params?: ExportReportsParams,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getExportReportsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportReportsQueryKey = (params?: ExportReportsParams) => {
+  return [`/api/reports/export`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportReportsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportReports>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportReportsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportReports>>> = ({
+    signal,
+  }) => exportReports(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportReports>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportReportsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportReports>>
+>;
+export type ExportReportsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export orders report as Excel file
+ */
+
+export function useExportReports<
+  TData = Awaited<ReturnType<typeof exportReports>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportReportsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

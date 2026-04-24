@@ -778,3 +778,13 @@ export const GetDashboardResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary Export orders report as Excel file
+ */
+export const ExportReportsQueryParams = zod.object({
+  period: zod
+    .enum(["today", "week", "month", "all"])
+    .optional()
+    .describe("Time period for the report"),
+});
