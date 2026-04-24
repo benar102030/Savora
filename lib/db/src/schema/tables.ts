@@ -43,6 +43,7 @@ export const menuItemsTable = pgTable("menu_items", {
   imageUrl: text("image_url"),
   preparationTime: integer("preparation_time").default(15),
   isAvailable: boolean("is_available").notNull().default(true),
+  isFeatured: boolean("is_featured").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 

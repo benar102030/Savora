@@ -164,6 +164,7 @@ export const ListMenuItemsResponseItem = zod.object({
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
+  isFeatured: zod.boolean(),
   sortOrder: zod.number(),
   category: zod
     .object({
@@ -194,6 +195,7 @@ export const CreateMenuItemBody = zod.object({
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
   sortOrder: zod.number().optional(),
+  isFeatured: zod.boolean().optional(),
 });
 
 /**
@@ -216,6 +218,7 @@ export const GetMenuItemResponse = zod.object({
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
+  isFeatured: zod.boolean(),
   sortOrder: zod.number(),
   category: zod
     .object({
@@ -249,6 +252,7 @@ export const UpdateMenuItemBody = zod.object({
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean().optional(),
+  isFeatured: zod.boolean().optional(),
   sortOrder: zod.number().optional(),
 });
 
@@ -265,6 +269,7 @@ export const UpdateMenuItemResponse = zod.object({
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
+  isFeatured: zod.boolean(),
   sortOrder: zod.number(),
   category: zod
     .object({

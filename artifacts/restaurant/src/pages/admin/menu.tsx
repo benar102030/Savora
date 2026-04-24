@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Edit2, Trash2 } from "lucide-react";
+import { Plus, Edit2, Trash2, Star } from "lucide-react";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -31,7 +31,7 @@ export default function MenuItemsPage() {
     nameKu: "", nameAr: "", nameEn: "",
     descriptionKu: "", descriptionAr: "", descriptionEn: "",
     price: 0, imageUrl: "", preparationTime: 15, sortOrder: 0,
-    isAvailable: true
+    isAvailable: true, isFeatured: false,
   });
 
   const handleOpenNew = () => {
@@ -40,7 +40,7 @@ export default function MenuItemsPage() {
       nameKu: "", nameAr: "", nameEn: "",
       descriptionKu: "", descriptionAr: "", descriptionEn: "",
       price: 0, imageUrl: "", preparationTime: 15, sortOrder: 0,
-      isAvailable: true
+      isAvailable: true, isFeatured: false,
     });
     setEditingId(null);
     setIsDialogOpen(true);
@@ -52,7 +52,7 @@ export default function MenuItemsPage() {
       nameKu: item.nameKu, nameAr: item.nameAr, nameEn: item.nameEn,
       descriptionKu: item.descriptionKu || "", descriptionAr: item.descriptionAr || "", descriptionEn: item.descriptionEn || "",
       price: Number(item.price), imageUrl: item.imageUrl || "", preparationTime: item.preparationTime || 15, sortOrder: item.sortOrder,
-      isAvailable: item.isAvailable
+      isAvailable: item.isAvailable, isFeatured: (item as MenuItem & { isFeatured?: boolean }).isFeatured ?? false,
     });
     setEditingId(item.id);
     setIsDialogOpen(true);
@@ -86,6 +86,14 @@ export default function MenuItemsPage() {
     }
   };
 
+  const handleToggleFeatured = (item: MenuItem) => {
+    const currentFeatured = (item as MenuItem & { isFeatured?: boolean }).isFeatured ?? false;
+    updateMenuItem.mutate(
+      { id: item.id, data: { isFeatured: !currentFeatured } },
+      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey() }) }
+    );
+  };
+
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
@@ -104,38 +112,51 @@ export default function MenuItemsPage() {
               <TableHead>{t("Category")}</TableHead>
               <TableHead>{t("Price")}</TableHead>
               <TableHead>{t("Available")}</TableHead>
+              <TableHead>⭐ {t("Featured")}</TableHead>
               <TableHead>{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={7}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
             ) : menuItems?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
             ) : (
-              menuItems?.map(item => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    {item.imageUrl ? (
-                      <img src={item.imageUrl} alt={item.nameEn} className="w-10 h-10 object-cover rounded" />
-                    ) : (
-                      <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">—</div>
-                    )}
-                  </TableCell>
-                  <TableCell>{item.nameEn}</TableCell>
-                  <TableCell>{item.category?.nameEn}</TableCell>
-                  <TableCell>{formatIQD(item.price)}</TableCell>
-                  <TableCell>
-                    <Switch checked={item.isAvailable} onCheckedChange={(val) => updateMenuItem.mutate({id: item.id, data: {isAvailable: val}}, {onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey() })})} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(item)}><Edit2 className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(item.id)}><Trash2 className="h-4 w-4" /></Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+              menuItems?.map(item => {
+                const isFeatured = (item as MenuItem & { isFeatured?: boolean }).isFeatured ?? false;
+                return (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt={item.nameEn} className="w-10 h-10 object-cover rounded" />
+                      ) : (
+                        <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">—</div>
+                      )}
+                    </TableCell>
+                    <TableCell>{item.nameEn}</TableCell>
+                    <TableCell>{item.category?.nameEn}</TableCell>
+                    <TableCell>{formatIQD(item.price)}</TableCell>
+                    <TableCell>
+                      <Switch checked={item.isAvailable} onCheckedChange={(val) => updateMenuItem.mutate({id: item.id, data: {isAvailable: val}}, {onSuccess: () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey() })})} />
+                    </TableCell>
+                    <TableCell>
+                      <button
+                        onClick={() => handleToggleFeatured(item)}
+                        className="p-1.5 rounded-lg transition-all hover:scale-110"
+                        title={isFeatured ? t("Remove from featured") : t("Mark as featured")}
+                        style={{ color: isFeatured ? "#f59e0b" : "rgba(255,255,255,.2)" }}>
+                        <Star className="h-5 w-5" fill={isFeatured ? "#f59e0b" : "none"} />
+                      </button>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(item)}><Edit2 className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(item.id)}><Trash2 className="h-4 w-4" /></Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
@@ -171,6 +192,15 @@ export default function MenuItemsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label>{t("Image URL")}</Label><Input value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} /></div>
               <div className="space-y-2"><Label>{t("Prep Time")} ({t("min")})</Label><Input type="number" value={formData.preparationTime} onChange={e => setFormData({...formData, preparationTime: parseInt(e.target.value)})} /></div>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ borderColor: formData.isFeatured ? "rgba(245,158,11,.4)" : undefined, background: formData.isFeatured ? "rgba(245,158,11,.05)" : undefined }}>
+              <Star className="h-5 w-5" style={{ color: formData.isFeatured ? "#f59e0b" : "hsl(var(--muted-foreground))" }} fill={formData.isFeatured ? "#f59e0b" : "none"} />
+              <div className="flex-1">
+                <div className="text-sm font-medium">{t("Chef's Pick")}</div>
+                <div className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>{t("Show in featured section on customer menu")}</div>
+              </div>
+              <Switch checked={formData.isFeatured} onCheckedChange={val => setFormData({...formData, isFeatured: val})} />
             </div>
 
             <Button className="w-full mt-4" onClick={handleSave}>{t("Save")}</Button>

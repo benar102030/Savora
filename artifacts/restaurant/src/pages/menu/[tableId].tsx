@@ -4,6 +4,7 @@ import {
   useGetTable, useListCategories, useListMenuItems,
   useCreateOrder, CreateOrderBodyPaymentMethod
 } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { CustomerLayout } from "@/components/layout/customer-layout";
 import { useLanguage } from "@/hooks/use-language";
 import { useCart } from "@/hooks/use-cart";
@@ -14,9 +15,16 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Search, ShoppingCart, Plus, Minus, Clock,
   Tag, UtensilsCrossed, X, ChevronRight, Sparkles,
-  BellRing, Receipt
+  BellRing, Receipt, Star, Flame
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+
+interface PopularItem {
+  id: number; categoryId: number; nameKu: string; nameAr: string; nameEn: string;
+  descriptionKu?: string; descriptionAr?: string; descriptionEn?: string;
+  price: string; imageUrl?: string; preparationTime?: number;
+  isAvailable: boolean; isFeatured: boolean; sortOrder: number; orderCount: number;
+}
 
 const COOLDOWN_MS = 120_000;
 
@@ -35,6 +43,15 @@ export default function CustomerMenuPage() {
   const { data: table, isLoading: isTableLoading } = useGetTable(tId);
   const { data: categories, isLoading: isCategoriesLoading } = useListCategories();
   const { data: menuItems, isLoading: isMenuLoading } = useListMenuItems({ available: true });
+  const { data: popularItems } = useQuery<PopularItem[]>({
+    queryKey: ["menu-items-popular"],
+    queryFn: async () => {
+      const res = await fetch("/api/menu-items/popular");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
   const createOrder = useCreateOrder();
 
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
@@ -117,6 +134,8 @@ export default function CustomerMenuPage() {
     }
     return list;
   }, [menuItems, activeCategory, searchQuery]);
+
+  const featuredItems = useMemo(() => menuItems?.filter(i => (i as typeof i & { isFeatured?: boolean }).isFeatured) ?? [], [menuItems]);
 
   const cartCount = items.reduce((s, i) => s + i.quantity, 0);
 
@@ -252,6 +271,131 @@ export default function CustomerMenuPage() {
             />
           </div>
         </div>
+
+        {/* Chef's Picks horizontal scroll */}
+        {!searchQuery && featuredItems.length > 0 && (
+          <div className="pt-4 pb-0">
+            <div className="px-4 flex items-center gap-2 mb-3">
+              <Star className="w-4 h-4" style={{ color: "#f59e0b" }} fill="#f59e0b" />
+              <span className="text-sm font-bold" style={{ color: "hsl(var(--foreground))" }}>{t("Chef's Picks")}</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto px-4 pb-1 no-scrollbar">
+              {featuredItems.map(item => {
+                const inCart = items.find(ci => ci.menuItem.id === item.id);
+                return (
+                  <div key={item.id}
+                    className="shrink-0 w-44 rounded-2xl overflow-hidden transition-all duration-300"
+                    style={{
+                      background: "hsl(var(--card))",
+                      border: inCart ? "1.5px solid #f59e0b80" : "1px solid hsl(var(--border))",
+                      boxShadow: inCart ? "0 0 0 2px #f59e0b20" : undefined,
+                    }}>
+                    {item.imageUrl ? (
+                      <div className="relative h-28 overflow-hidden">
+                        <img src={item.imageUrl} alt={getLocalName(item)} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,.55) 0%, transparent 60%)" }} />
+                        <div className="absolute top-2 start-2">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                            style={{ background: "rgba(245,158,11,.9)", color: "#fff" }}>⭐ Chef</span>
+                        </div>
+                        <div className="absolute bottom-2 start-2 end-2 text-white text-xs font-bold truncate drop-shadow">{getLocalName(item)}</div>
+                      </div>
+                    ) : (
+                      <div className="h-14 flex items-center px-3" style={{ background: "linear-gradient(135deg, hsl(var(--muted)), hsl(var(--accent)))" }}>
+                        <span className="text-xl">🍽️</span>
+                        <span className="ms-2 text-xs font-bold truncate" style={{ color: "hsl(var(--foreground))" }}>{getLocalName(item)}</span>
+                      </div>
+                    )}
+                    <div className="px-3 py-2">
+                      {item.imageUrl && <div className="text-xs font-semibold truncate mb-1" style={{ color: "hsl(var(--foreground))" }}>{getLocalName(item)}</div>}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold" style={{ color: "#f59e0b" }}>{formatIQD(Number(item.price))}</span>
+                        {inCart ? (
+                          <div className="flex items-center gap-1 rounded-xl overflow-hidden" style={{ background: "rgba(245,158,11,.1)", border: "1px solid rgba(245,158,11,.3)" }}>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity - 1)} className="p-1" style={{ color: "#f59e0b" }}><Minus className="w-3 h-3" /></button>
+                            <span className="text-xs font-bold min-w-[1rem] text-center" style={{ color: "#f59e0b" }}>{inCart.quantity}</span>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity + 1)} className="p-1" style={{ color: "#f59e0b" }}><Plus className="w-3 h-3" /></button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => { addItem(item); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }}
+                            className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95"
+                            style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff" }}>
+                            <Plus className="w-3 h-3" />{t("Add")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Most Popular horizontal scroll */}
+        {!searchQuery && popularItems && popularItems.length > 0 && (
+          <div className="pt-4 pb-0">
+            <div className="px-4 flex items-center gap-2 mb-3">
+              <Flame className="w-4 h-4" style={{ color: "#ef4444" }} />
+              <span className="text-sm font-bold" style={{ color: "hsl(var(--foreground))" }}>{t("Most Popular")}</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto px-4 pb-1 no-scrollbar">
+              {popularItems.map(item => {
+                const inCart = items.find(ci => ci.menuItem.id === item.id);
+                return (
+                  <div key={item.id}
+                    className="shrink-0 w-44 rounded-2xl overflow-hidden transition-all duration-300"
+                    style={{
+                      background: "hsl(var(--card))",
+                      border: inCart ? "1.5px solid #ef444480" : "1px solid hsl(var(--border))",
+                      boxShadow: inCart ? "0 0 0 2px #ef444420" : undefined,
+                    }}>
+                    {item.imageUrl ? (
+                      <div className="relative h-28 overflow-hidden">
+                        <img src={item.imageUrl} alt={getLocalName(item)} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,.55) 0%, transparent 60%)" }} />
+                        <div className="absolute top-2 start-2">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                            style={{ background: "rgba(239,68,68,.9)", color: "#fff" }}>🔥 Hot</span>
+                        </div>
+                        <div className="absolute bottom-2 start-2 end-2 text-white text-xs font-bold truncate drop-shadow">{getLocalName(item)}</div>
+                      </div>
+                    ) : (
+                      <div className="h-14 flex items-center px-3" style={{ background: "linear-gradient(135deg, hsl(var(--muted)), hsl(var(--accent)))" }}>
+                        <span className="text-xl">🔥</span>
+                        <span className="ms-2 text-xs font-bold truncate" style={{ color: "hsl(var(--foreground))" }}>{getLocalName(item)}</span>
+                      </div>
+                    )}
+                    <div className="px-3 py-2">
+                      {item.imageUrl && <div className="text-xs font-semibold truncate mb-1" style={{ color: "hsl(var(--foreground))" }}>{getLocalName(item)}</div>}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold" style={{ color: "#ef4444" }}>{formatIQD(Number(item.price))}</span>
+                        {inCart ? (
+                          <div className="flex items-center gap-1 rounded-xl overflow-hidden" style={{ background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.3)" }}>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity - 1)} className="p-1" style={{ color: "#ef4444" }}><Minus className="w-3 h-3" /></button>
+                            <span className="text-xs font-bold min-w-[1rem] text-center" style={{ color: "#ef4444" }}>{inCart.quantity}</span>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity + 1)} className="p-1" style={{ color: "#ef4444" }}><Plus className="w-3 h-3" /></button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              const menuItem = menuItems?.find(m => m.id === item.id);
+                              if (menuItem) { addItem(menuItem); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }
+                            }}
+                            className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95"
+                            style={{ background: "linear-gradient(135deg, #ef4444, #dc2626)", color: "#fff" }}>
+                            <Plus className="w-3 h-3" />{t("Add")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Category pills */}
         {!searchQuery && (

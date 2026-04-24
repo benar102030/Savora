@@ -5,9 +5,35 @@ import {
   CreateMenuItemBody, UpdateMenuItemBody, UpdateMenuItemParams, DeleteMenuItemParams,
   GetMenuItemParams, ListMenuItemsQueryParams
 } from "@workspace/api-zod";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
+
+const itemSelect = {
+  id: menuItemsTable.id,
+  categoryId: menuItemsTable.categoryId,
+  nameKu: menuItemsTable.nameKu,
+  nameAr: menuItemsTable.nameAr,
+  nameEn: menuItemsTable.nameEn,
+  descriptionKu: menuItemsTable.descriptionKu,
+  descriptionAr: menuItemsTable.descriptionAr,
+  descriptionEn: menuItemsTable.descriptionEn,
+  price: menuItemsTable.price,
+  imageUrl: menuItemsTable.imageUrl,
+  preparationTime: menuItemsTable.preparationTime,
+  isAvailable: menuItemsTable.isAvailable,
+  isFeatured: menuItemsTable.isFeatured,
+  sortOrder: menuItemsTable.sortOrder,
+  category: {
+    id: categoriesTable.id,
+    nameKu: categoriesTable.nameKu,
+    nameAr: categoriesTable.nameAr,
+    nameEn: categoriesTable.nameEn,
+    icon: categoriesTable.icon,
+    sortOrder: categoriesTable.sortOrder,
+    isActive: categoriesTable.isActive,
+  },
+};
 
 router.get("/menu-items", async (req, res) => {
   try {
@@ -17,36 +43,49 @@ router.get("/menu-items", async (req, res) => {
     if (query.available !== undefined) conditions.push(eq(menuItemsTable.isAvailable, query.available));
 
     const items = await db
-      .select({
-        id: menuItemsTable.id,
-        categoryId: menuItemsTable.categoryId,
-        nameKu: menuItemsTable.nameKu,
-        nameAr: menuItemsTable.nameAr,
-        nameEn: menuItemsTable.nameEn,
-        descriptionKu: menuItemsTable.descriptionKu,
-        descriptionAr: menuItemsTable.descriptionAr,
-        descriptionEn: menuItemsTable.descriptionEn,
-        price: menuItemsTable.price,
-        imageUrl: menuItemsTable.imageUrl,
-        preparationTime: menuItemsTable.preparationTime,
-        isAvailable: menuItemsTable.isAvailable,
-        sortOrder: menuItemsTable.sortOrder,
-        category: {
-          id: categoriesTable.id,
-          nameKu: categoriesTable.nameKu,
-          nameAr: categoriesTable.nameAr,
-          nameEn: categoriesTable.nameEn,
-          icon: categoriesTable.icon,
-          sortOrder: categoriesTable.sortOrder,
-          isActive: categoriesTable.isActive,
-        },
-      })
+      .select(itemSelect)
       .from(menuItemsTable)
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(menuItemsTable.sortOrder);
 
     res.json(items);
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/menu-items/popular", async (req, res) => {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const rows = await db.execute(sql`
+      SELECT
+        mi.id,
+        mi.category_id AS "categoryId",
+        mi.name_ku AS "nameKu",
+        mi.name_ar AS "nameAr",
+        mi.name_en AS "nameEn",
+        mi.description_ku AS "descriptionKu",
+        mi.description_ar AS "descriptionAr",
+        mi.description_en AS "descriptionEn",
+        mi.price,
+        mi.image_url AS "imageUrl",
+        mi.preparation_time AS "preparationTime",
+        mi.is_available AS "isAvailable",
+        mi.is_featured AS "isFeatured",
+        mi.sort_order AS "sortOrder",
+        COALESCE(SUM(oi.quantity), 0) AS "orderCount"
+      FROM menu_items mi
+      LEFT JOIN order_items oi ON oi.menu_item_id = mi.id
+      LEFT JOIN orders o ON o.id = oi.order_id AND o.created_at >= ${sevenDaysAgo}
+      WHERE mi.is_available = true
+      GROUP BY mi.id
+      HAVING COALESCE(SUM(oi.quantity), 0) > 0
+      ORDER BY "orderCount" DESC
+      LIMIT 5
+    `);
+    res.json(rows.rows ?? rows);
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -68,33 +107,11 @@ router.post("/menu-items", async (req, res) => {
       imageUrl: body.imageUrl,
       preparationTime: body.preparationTime ?? 15,
       sortOrder: body.sortOrder ?? 0,
+      isFeatured: body.isFeatured ?? false,
     }).returning();
 
     const [fullItem] = await db
-      .select({
-        id: menuItemsTable.id,
-        categoryId: menuItemsTable.categoryId,
-        nameKu: menuItemsTable.nameKu,
-        nameAr: menuItemsTable.nameAr,
-        nameEn: menuItemsTable.nameEn,
-        descriptionKu: menuItemsTable.descriptionKu,
-        descriptionAr: menuItemsTable.descriptionAr,
-        descriptionEn: menuItemsTable.descriptionEn,
-        price: menuItemsTable.price,
-        imageUrl: menuItemsTable.imageUrl,
-        preparationTime: menuItemsTable.preparationTime,
-        isAvailable: menuItemsTable.isAvailable,
-        sortOrder: menuItemsTable.sortOrder,
-        category: {
-          id: categoriesTable.id,
-          nameKu: categoriesTable.nameKu,
-          nameAr: categoriesTable.nameAr,
-          nameEn: categoriesTable.nameEn,
-          icon: categoriesTable.icon,
-          sortOrder: categoriesTable.sortOrder,
-          isActive: categoriesTable.isActive,
-        },
-      })
+      .select(itemSelect)
       .from(menuItemsTable)
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(eq(menuItemsTable.id, item.id));
@@ -110,30 +127,7 @@ router.get("/menu-items/:id", async (req, res) => {
   try {
     const params = GetMenuItemParams.parse({ id: Number(req.params.id) });
     const [item] = await db
-      .select({
-        id: menuItemsTable.id,
-        categoryId: menuItemsTable.categoryId,
-        nameKu: menuItemsTable.nameKu,
-        nameAr: menuItemsTable.nameAr,
-        nameEn: menuItemsTable.nameEn,
-        descriptionKu: menuItemsTable.descriptionKu,
-        descriptionAr: menuItemsTable.descriptionAr,
-        descriptionEn: menuItemsTable.descriptionEn,
-        price: menuItemsTable.price,
-        imageUrl: menuItemsTable.imageUrl,
-        preparationTime: menuItemsTable.preparationTime,
-        isAvailable: menuItemsTable.isAvailable,
-        sortOrder: menuItemsTable.sortOrder,
-        category: {
-          id: categoriesTable.id,
-          nameKu: categoriesTable.nameKu,
-          nameAr: categoriesTable.nameAr,
-          nameEn: categoriesTable.nameEn,
-          icon: categoriesTable.icon,
-          sortOrder: categoriesTable.sortOrder,
-          isActive: categoriesTable.isActive,
-        },
-      })
+      .select(itemSelect)
       .from(menuItemsTable)
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(eq(menuItemsTable.id, params.id));
@@ -165,6 +159,7 @@ router.put("/menu-items/:id", async (req, res) => {
     if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl;
     if (body.preparationTime !== undefined) updateData.preparationTime = body.preparationTime;
     if (body.isAvailable !== undefined) updateData.isAvailable = body.isAvailable;
+    if (body.isFeatured !== undefined) updateData.isFeatured = body.isFeatured;
     if (body.sortOrder !== undefined) updateData.sortOrder = body.sortOrder;
 
     const [item] = await db.update(menuItemsTable).set(updateData).where(eq(menuItemsTable.id, params.id)).returning();
@@ -174,30 +169,7 @@ router.put("/menu-items/:id", async (req, res) => {
     }
 
     const [fullItem] = await db
-      .select({
-        id: menuItemsTable.id,
-        categoryId: menuItemsTable.categoryId,
-        nameKu: menuItemsTable.nameKu,
-        nameAr: menuItemsTable.nameAr,
-        nameEn: menuItemsTable.nameEn,
-        descriptionKu: menuItemsTable.descriptionKu,
-        descriptionAr: menuItemsTable.descriptionAr,
-        descriptionEn: menuItemsTable.descriptionEn,
-        price: menuItemsTable.price,
-        imageUrl: menuItemsTable.imageUrl,
-        preparationTime: menuItemsTable.preparationTime,
-        isAvailable: menuItemsTable.isAvailable,
-        sortOrder: menuItemsTable.sortOrder,
-        category: {
-          id: categoriesTable.id,
-          nameKu: categoriesTable.nameKu,
-          nameAr: categoriesTable.nameAr,
-          nameEn: categoriesTable.nameEn,
-          icon: categoriesTable.icon,
-          sortOrder: categoriesTable.sortOrder,
-          isActive: categoriesTable.isActive,
-        },
-      })
+      .select(itemSelect)
       .from(menuItemsTable)
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(eq(menuItemsTable.id, params.id));
