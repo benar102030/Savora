@@ -130,12 +130,12 @@ export default function DashboardPage() {
   const dismissRequest = useCallback(async (id: number) => {
     if (!token) return;
     try {
-      await fetch(`/api/requests/${id}`, {
+      const res = await fetch(`/api/requests/${id}`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ status: "done" }),
       });
-      setRequests(prev => prev.filter(r => r.id !== id));
+      if (res.ok) setRequests(prev => prev.filter(r => r.id !== id));
     } catch { /* silent */ }
   }, [token]);
 
