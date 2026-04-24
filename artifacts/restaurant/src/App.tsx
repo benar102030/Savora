@@ -4,12 +4,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/hooks/use-cart";
-import { setDefaultHeaders } from "@workspace/api-client-react";
-
-const adminKey = import.meta.env.VITE_ADMIN_API_KEY as string | undefined;
-if (adminKey) {
-  setDefaultHeaders({ "x-admin-key": adminKey });
-}
 
 // Admin
 import DashboardPage from "@/pages/admin/dashboard";
