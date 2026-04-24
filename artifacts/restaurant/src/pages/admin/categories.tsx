@@ -9,9 +9,11 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function CategoriesPage() {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const { data: categories, isLoading } = useListCategories();
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
@@ -19,7 +21,7 @@ export default function CategoriesPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  
+
   const [formData, setFormData] = useState({
     nameKu: "", nameAr: "", nameEn: "", icon: "", sortOrder: 0, isActive: true
   });
@@ -62,7 +64,7 @@ export default function CategoriesPage() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure?")) {
+    if (confirm(t("Delete") + "?")) {
       deleteCategory.mutate({ id }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
@@ -74,9 +76,9 @@ export default function CategoriesPage() {
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold tracking-tight">Categories</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{t("Categories")}</h2>
         <Button onClick={handleOpenNew} data-testid="btn-new-category">
-          <Plus className="mr-2 h-4 w-4" /> Add Category
+          <Plus className="me-2 h-4 w-4" /> {t("Add Category")}
         </Button>
       </div>
 
@@ -84,26 +86,26 @@ export default function CategoriesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Icon</TableHead>
-              <TableHead>English Name</TableHead>
-              <TableHead>Kurdish Name</TableHead>
-              <TableHead>Arabic Name</TableHead>
-              <TableHead>Order</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("Icon")}</TableHead>
+              <TableHead>English</TableHead>
+              <TableHead>کوردی</TableHead>
+              <TableHead>العربية</TableHead>
+              <TableHead>{t("Sort Order")}</TableHead>
+              <TableHead>{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={6}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
             ) : categories?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">No categories found</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
             ) : (
               categories?.map(category => (
                 <TableRow key={category.id}>
                   <TableCell className="text-2xl">{category.icon}</TableCell>
                   <TableCell>{category.nameEn}</TableCell>
-                  <TableCell>{category.nameKu}</TableCell>
-                  <TableCell>{category.nameAr}</TableCell>
+                  <TableCell dir="rtl">{category.nameKu}</TableCell>
+                  <TableCell dir="rtl">{category.nameAr}</TableCell>
                   <TableCell>{category.sortOrder}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
@@ -121,7 +123,7 @@ export default function CategoriesPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Category" : "New Category"}</DialogTitle>
+            <DialogTitle>{editingId ? t("Edit Category") : t("Add Category")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
@@ -129,22 +131,22 @@ export default function CategoriesPage() {
               <Input value={formData.nameEn} onChange={e => setFormData({...formData, nameEn: e.target.value})} data-testid="input-name-en" />
             </div>
             <div className="space-y-2">
-              <Label>Kurdish Name</Label>
-              <Input value={formData.nameKu} onChange={e => setFormData({...formData, nameKu: e.target.value})} data-testid="input-name-ku" />
+              <Label>ناوی کوردی</Label>
+              <Input value={formData.nameKu} onChange={e => setFormData({...formData, nameKu: e.target.value})} dir="rtl" data-testid="input-name-ku" />
             </div>
             <div className="space-y-2">
-              <Label>Arabic Name</Label>
-              <Input value={formData.nameAr} onChange={e => setFormData({...formData, nameAr: e.target.value})} data-testid="input-name-ar" />
+              <Label>الاسم العربي</Label>
+              <Input value={formData.nameAr} onChange={e => setFormData({...formData, nameAr: e.target.value})} dir="rtl" data-testid="input-name-ar" />
             </div>
             <div className="space-y-2">
-              <Label>Icon (Emoji)</Label>
+              <Label>{t("Icon")} (Emoji)</Label>
               <Input value={formData.icon} onChange={e => setFormData({...formData, icon: e.target.value})} data-testid="input-icon" />
             </div>
             <div className="space-y-2">
-              <Label>Sort Order</Label>
+              <Label>{t("Sort Order")}</Label>
               <Input type="number" value={formData.sortOrder} onChange={e => setFormData({...formData, sortOrder: parseInt(e.target.value)})} data-testid="input-sort" />
             </div>
-            <Button className="w-full" onClick={handleSave} data-testid="btn-save-category">Save</Button>
+            <Button className="w-full" onClick={handleSave} data-testid="btn-save-category">{t("Save")}</Button>
           </div>
         </DialogContent>
       </Dialog>

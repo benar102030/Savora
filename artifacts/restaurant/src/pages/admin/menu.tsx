@@ -12,9 +12,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQueryClient } from "@tanstack/react-query";
 import { formatIQD } from "@/lib/format";
 import { Switch } from "@/components/ui/switch";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function MenuItemsPage() {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const { data: menuItems, isLoading } = useListMenuItems({});
   const { data: categories } = useListCategories();
   const createMenuItem = useCreateMenuItem();
@@ -23,7 +25,7 @@ export default function MenuItemsPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  
+
   const [formData, setFormData] = useState({
     categoryId: 0,
     nameKu: "", nameAr: "", nameEn: "",
@@ -75,7 +77,7 @@ export default function MenuItemsPage() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure?")) {
+    if (confirm(t("Delete") + "?")) {
       deleteMenuItem.mutate({ id }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey() });
@@ -87,9 +89,9 @@ export default function MenuItemsPage() {
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold tracking-tight">Menu Items</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{t("Menu Items")}</h2>
         <Button onClick={handleOpenNew} data-testid="btn-new-item">
-          <Plus className="mr-2 h-4 w-4" /> Add Item
+          <Plus className="me-2 h-4 w-4" /> {t("Add Menu Item")}
         </Button>
       </div>
 
@@ -97,19 +99,19 @@ export default function MenuItemsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Image</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Available</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("Image URL")}</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Category")}</TableHead>
+              <TableHead>{t("Price")}</TableHead>
+              <TableHead>{t("Available")}</TableHead>
+              <TableHead>{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={6}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
             ) : menuItems?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">No menu items found</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
             ) : (
               menuItems?.map(item => (
                 <TableRow key={item.id}>
@@ -117,7 +119,7 @@ export default function MenuItemsPage() {
                     {item.imageUrl ? (
                       <img src={item.imageUrl} alt={item.nameEn} className="w-10 h-10 object-cover rounded" />
                     ) : (
-                      <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">No img</div>
+                      <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">—</div>
                     )}
                   </TableCell>
                   <TableCell>{item.nameEn}</TableCell>
@@ -142,11 +144,11 @@ export default function MenuItemsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Menu Item" : "New Menu Item"}</DialogTitle>
+            <DialogTitle>{editingId ? t("Edit Menu Item") : t("Add Menu Item")}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
-              <Label>Category</Label>
+              <Label>{t("Category")}</Label>
               <Select value={formData.categoryId.toString()} onValueChange={v => setFormData({...formData, categoryId: parseInt(v)})}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a category" />
@@ -158,20 +160,20 @@ export default function MenuItemsPage() {
                 </SelectContent>
               </Select>
             </div>
-            
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label>English Name</Label><Input value={formData.nameEn} onChange={e => setFormData({...formData, nameEn: e.target.value})} /></div>
-              <div className="space-y-2"><Label>Kurdish Name</Label><Input value={formData.nameKu} onChange={e => setFormData({...formData, nameKu: e.target.value})} dir="rtl" /></div>
-              <div className="space-y-2"><Label>Arabic Name</Label><Input value={formData.nameAr} onChange={e => setFormData({...formData, nameAr: e.target.value})} dir="rtl" /></div>
-              <div className="space-y-2"><Label>Price (IQD)</Label><Input type="number" value={formData.price} onChange={e => setFormData({...formData, price: parseInt(e.target.value)})} /></div>
+              <div className="space-y-2"><Label>ناوی کوردی</Label><Input value={formData.nameKu} onChange={e => setFormData({...formData, nameKu: e.target.value})} dir="rtl" /></div>
+              <div className="space-y-2"><Label>الاسم العربي</Label><Input value={formData.nameAr} onChange={e => setFormData({...formData, nameAr: e.target.value})} dir="rtl" /></div>
+              <div className="space-y-2"><Label>{t("Price")} (IQD)</Label><Input type="number" value={formData.price} onChange={e => setFormData({...formData, price: parseInt(e.target.value)})} /></div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2"><Label>Image URL</Label><Input value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} /></div>
-              <div className="space-y-2"><Label>Prep Time (min)</Label><Input type="number" value={formData.preparationTime} onChange={e => setFormData({...formData, preparationTime: parseInt(e.target.value)})} /></div>
+              <div className="space-y-2"><Label>{t("Image URL")}</Label><Input value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} /></div>
+              <div className="space-y-2"><Label>{t("Prep Time")} ({t("min")})</Label><Input type="number" value={formData.preparationTime} onChange={e => setFormData({...formData, preparationTime: parseInt(e.target.value)})} /></div>
             </div>
 
-            <Button className="w-full mt-4" onClick={handleSave}>Save</Button>
+            <Button className="w-full mt-4" onClick={handleSave}>{t("Save")}</Button>
           </div>
         </DialogContent>
       </Dialog>

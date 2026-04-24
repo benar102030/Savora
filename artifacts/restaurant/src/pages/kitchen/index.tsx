@@ -7,21 +7,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatIQD } from "@/lib/format";
 import { formatDistanceToNow } from "date-fns";
-import { ChefHat, CheckCircle2, Clock, XCircle, UtensilsCrossed } from "lucide-react";
+import { ChefHat, CheckCircle2, Clock, XCircle, UtensilsCrossed, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const COLUMNS = [
-  { status: OrderStatus.new, label: "New", color: "bg-blue-100 text-blue-800 border-blue-200" },
-  { status: OrderStatus.preparing, label: "Preparing", color: "bg-amber-100 text-amber-800 border-amber-200" },
-  { status: OrderStatus.ready, label: "Ready", color: "bg-green-100 text-green-800 border-green-200" },
-];
+import { useLanguage, type Language } from "@/hooks/use-language";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function KitchenPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t, language, setLanguage, isRtl } = useLanguage();
   const playBeepRef = useRef<(() => void) | null>(null);
   const [previousOrderIds, setPreviousOrderIds] = useState<Set<number>>(new Set());
-  
+
+  const columns = [
+    { status: OrderStatus.new, label: t("New"), color: "bg-blue-100 text-blue-800 border-blue-200" },
+    { status: OrderStatus.preparing, label: t("Preparing"), color: "bg-amber-100 text-amber-800 border-amber-200" },
+    { status: OrderStatus.ready, label: t("Ready"), color: "bg-green-100 text-green-800 border-green-200" },
+  ];
+
   const { data: orders, isLoading } = useListOrders(undefined, { query: { queryKey: getListOrdersQueryKey() }});
   const updateStatus = useUpdateOrderStatus();
 
@@ -47,7 +50,6 @@ export default function KitchenPage() {
       oscillator.connect(gainNode);
       gainNode.connect(audioContext.destination);
       oscillator.start();
-
       playBeepRef.current = () => {
         if (!audioContext) return;
         gainNode.gain.cancelScheduledValues(audioContext.currentTime);
@@ -67,18 +69,17 @@ export default function KitchenPage() {
     if (!orders) return;
     const newOrders = orders.filter(o => o.status === OrderStatus.new);
     const currentNewIds = new Set(newOrders.map(o => o.id));
-
     setPreviousOrderIds(prev => {
       if (prev.size > 0) {
         const hasNew = [...currentNewIds].some(id => !prev.has(id));
         if (hasNew && playBeepRef.current) {
           playBeepRef.current();
-          toast({ title: "New Order!", description: "A new order has arrived in the kitchen." });
+          toast({ title: t("New Order!"), description: t("A new order has arrived in the kitchen.") });
         }
       }
       return currentNewIds;
     });
-  }, [orders, toast]);
+  }, [orders, toast, t]);
 
   const handleUpdateStatus = (id: number, status: UpdateOrderStatusBodyStatus) => {
     updateStatus.mutate({ id, data: { status } }, {
@@ -92,17 +93,37 @@ export default function KitchenPage() {
     return orders?.filter(o => o.status !== OrderStatus.delivered && o.status !== OrderStatus.cancelled) || [];
   }, [orders]);
 
+  const getItemName = (item: { menuItem?: { nameEn: string; nameKu?: string | null; nameAr?: string | null } | null }) => {
+    if (!item.menuItem) return "";
+    if (language === "ku") return item.menuItem.nameKu || item.menuItem.nameEn;
+    if (language === "ar") return item.menuItem.nameAr || item.menuItem.nameEn;
+    return item.menuItem.nameEn;
+  };
+
   return (
-    <div className="min-h-screen bg-muted/20 p-4 md:p-6 flex flex-col">
+    <div className="min-h-screen bg-muted/20 p-4 md:p-6 flex flex-col" dir={isRtl ? "rtl" : "ltr"}>
       <header className="flex items-center justify-between mb-6 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
             <ChefHat className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Kitchen Panel</h1>
-            <p className="text-sm text-muted-foreground">لوحة المطبخ • Auto-refreshes every 10s</p>
+            <h1 className="text-2xl font-bold">{t("Kitchen Panel")}</h1>
+            <p className="text-sm text-muted-foreground">{t("Active Orders")}</p>
           </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Globe className="h-4 w-4 text-muted-foreground" />
+          <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
+            <SelectTrigger className="h-8 w-[110px] text-xs border-muted">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="en">English</SelectItem>
+              <SelectItem value="ar">العربية</SelectItem>
+              <SelectItem value="ku">کوردی</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </header>
 
@@ -112,7 +133,7 @@ export default function KitchenPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 overflow-hidden">
-          {COLUMNS.map(col => {
+          {columns.map(col => {
             const columnOrders = activeOrders.filter(o => o.status === col.status);
             return (
               <div key={col.status} className="flex flex-col h-full bg-muted/30 rounded-xl border border-border/50 overflow-hidden">
@@ -124,7 +145,7 @@ export default function KitchenPage() {
                   {columnOrders.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-muted-foreground opacity-50 pb-8">
                       <UtensilsCrossed className="h-8 w-8 mb-2" />
-                      <p className="text-sm">No orders</p>
+                      <p className="text-sm">{t("No orders in this column")}</p>
                     </div>
                   ) : (
                     columnOrders.map(order => (
@@ -132,7 +153,7 @@ export default function KitchenPage() {
                         <CardHeader className="p-4 pb-2 border-b bg-muted/10">
                           <div className="flex justify-between items-start">
                             <div>
-                              <div className="text-lg font-bold">Table {order.tableNumber}</div>
+                              <div className="text-lg font-bold">{t("Table")} {order.tableNumber}</div>
                               <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                                 <Clock className="h-3 w-3" />
                                 {formatDistanceToNow(new Date(order.createdAt), { addSuffix: true })}
@@ -150,37 +171,37 @@ export default function KitchenPage() {
                               <li key={item.id} className="text-sm flex gap-2">
                                 <span className="font-bold w-5 shrink-0">{item.quantity}x</span>
                                 <div>
-                                  <span className="font-medium">{item.menuItem?.nameEn}</span>
-                                  {item.notes && <div className="text-xs text-amber-600 bg-amber-50 p-1 rounded mt-0.5 break-words">Note: {item.notes}</div>}
+                                  <span className="font-medium">{getItemName(item)}</span>
+                                  {item.notes && <div className="text-xs text-amber-600 bg-amber-50 p-1 rounded mt-0.5 break-words">{item.notes}</div>}
                                 </div>
                               </li>
                             ))}
                           </ul>
                           {order.notes && (
                             <div className="mt-3 text-sm p-2 bg-destructive/10 text-destructive rounded border border-destructive/20 break-words">
-                              <strong>Order Note:</strong> {order.notes}
+                              {order.notes}
                             </div>
                           )}
                         </CardContent>
                         <CardFooter className="p-3 pt-0 gap-2 flex-wrap">
                           {col.status === OrderStatus.new && (
                             <Button size="sm" className="w-full" onClick={() => handleUpdateStatus(order.id, OrderStatus.preparing as UpdateOrderStatusBodyStatus)} data-testid={`btn-start-${order.id}`}>
-                              Start Preparing
+                              {t("Mark Preparing")}
                             </Button>
                           )}
                           {col.status === OrderStatus.preparing && (
                             <Button size="sm" className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleUpdateStatus(order.id, OrderStatus.ready as UpdateOrderStatusBodyStatus)} data-testid={`btn-ready-${order.id}`}>
-                              Mark Ready
+                              {t("Mark Ready")}
                             </Button>
                           )}
                           {col.status === OrderStatus.ready && (
                             <Button size="sm" className="w-full" variant="outline" onClick={() => handleUpdateStatus(order.id, OrderStatus.delivered as UpdateOrderStatusBodyStatus)} data-testid={`btn-deliver-${order.id}`}>
-                              <CheckCircle2 className="h-4 w-4 mr-2" /> Delivered
+                              <CheckCircle2 className="h-4 w-4 me-2" /> {t("Mark Delivered")}
                             </Button>
                           )}
                           {col.status === OrderStatus.new && (
                             <Button size="sm" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleUpdateStatus(order.id, OrderStatus.cancelled as UpdateOrderStatusBodyStatus)} data-testid={`btn-cancel-${order.id}`}>
-                              <XCircle className="h-4 w-4 mr-2" /> Cancel
+                              <XCircle className="h-4 w-4 me-2" /> {t("Cancel Order")}
                             </Button>
                           )}
                         </CardFooter>

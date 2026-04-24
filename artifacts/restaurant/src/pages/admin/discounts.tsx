@@ -11,15 +11,17 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatIQD } from "@/lib/format";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function DiscountsPage() {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const { data: discounts, isLoading } = useListDiscounts();
   const createDiscount = useCreateDiscount();
   const deleteDiscount = useDeleteDiscount();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     code: "", type: DiscountCodeType.percentage as DiscountCodeType, value: 0, maxUses: 0
   });
@@ -42,7 +44,7 @@ export default function DiscountsPage() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure?")) {
+    if (confirm(t("Delete") + "?")) {
       deleteDiscount.mutate({ id }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListDiscountsQueryKey() });
@@ -54,9 +56,9 @@ export default function DiscountsPage() {
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold tracking-tight">Discount Codes</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{t("Discounts")}</h2>
         <Button onClick={handleOpenNew} data-testid="btn-new-discount">
-          <Plus className="mr-2 h-4 w-4" /> Add Code
+          <Plus className="me-2 h-4 w-4" /> {t("Add Discount")}
         </Button>
       </div>
 
@@ -64,27 +66,27 @@ export default function DiscountsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Value</TableHead>
-              <TableHead>Used / Max</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("Code")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
+              <TableHead>{t("Value")}</TableHead>
+              <TableHead>{t("Used")} / {t("Max Uses")}</TableHead>
+              <TableHead>{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={5}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
             ) : discounts?.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-4 text-muted-foreground">No discount codes found</TableCell></TableRow>
+              <TableRow><TableCell colSpan={5} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
             ) : (
               discounts?.map(discount => (
                 <TableRow key={discount.id}>
                   <TableCell className="font-mono font-bold">{discount.code}</TableCell>
-                  <TableCell className="capitalize">{discount.type}</TableCell>
+                  <TableCell>{discount.type === "percentage" ? t("Percentage") : t("Fixed Amount")}</TableCell>
                   <TableCell>
-                    {discount.type === 'percentage' ? `${discount.value}%` : formatIQD(discount.value)}
+                    {discount.type === "percentage" ? `${discount.value}%` : formatIQD(discount.value)}
                   </TableCell>
-                  <TableCell>{discount.usedCount} / {discount.maxUses || '∞'}</TableCell>
+                  <TableCell>{discount.usedCount} / {discount.maxUses || "∞"}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(discount.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -100,34 +102,34 @@ export default function DiscountsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New Discount Code</DialogTitle>
+            <DialogTitle>{t("Add Discount")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Code</Label>
+              <Label>{t("Code")}</Label>
               <Input value={formData.code} onChange={e => setFormData({...formData, code: e.target.value.toUpperCase()})} placeholder="e.g. WELCOME20" />
             </div>
             <div className="space-y-2">
-              <Label>Type</Label>
+              <Label>{t("Type")}</Label>
               <Select value={formData.type} onValueChange={(v: string) => setFormData({...formData, type: v as DiscountCodeType})}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={DiscountCodeType.percentage}>Percentage (%)</SelectItem>
-                  <SelectItem value={DiscountCodeType.fixed}>Fixed Amount (IQD)</SelectItem>
+                  <SelectItem value={DiscountCodeType.percentage}>{t("Percentage")} (%)</SelectItem>
+                  <SelectItem value={DiscountCodeType.fixed}>{t("Fixed Amount")} (IQD)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Value</Label>
+              <Label>{t("Value")}</Label>
               <Input type="number" value={formData.value} onChange={e => setFormData({...formData, value: parseInt(e.target.value)})} />
             </div>
             <div className="space-y-2">
-              <Label>Max Uses (0 for unlimited)</Label>
+              <Label>{t("Max Uses")} (0 = {t("Never")})</Label>
               <Input type="number" value={formData.maxUses} onChange={e => setFormData({...formData, maxUses: parseInt(e.target.value)})} />
             </div>
-            <Button className="w-full" onClick={handleSave}>Save</Button>
+            <Button className="w-full" onClick={handleSave}>{t("Save")}</Button>
           </div>
         </DialogContent>
       </Dialog>

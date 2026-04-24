@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 export type Language = "en" | "ku" | "ar";
 
@@ -13,15 +13,7 @@ interface LocalizedItem {
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
-    "Add Item": "Add Item",
-    "Edit Item": "Edit Item",
-    "Save": "Save",
-    "Cancel": "Cancel",
-    "Delete": "Delete",
-    "Name": "Name",
-    "Price": "Price",
-    "Available": "Available",
-    "Actions": "Actions",
+    // Navigation
     "Dashboard": "Dashboard",
     "Menu Items": "Menu Items",
     "Categories": "Categories",
@@ -30,28 +22,89 @@ const translations: Record<Language, Record<string, string>> = {
     "Discounts": "Discounts",
     "Reports": "Reports",
     "Kitchen Panel": "Kitchen Panel",
+    "QR Menu Admin": "QR Menu Admin",
+    // Common
+    "Save": "Save",
+    "Cancel": "Cancel",
+    "Delete": "Delete",
+    "Edit": "Edit",
+    "Add": "Add",
+    "Name": "Name",
+    "Price": "Price",
+    "Available": "Available",
+    "Actions": "Actions",
+    "Loading...": "Loading...",
+    "No data": "No data",
+    "Yes": "Yes",
+    "No": "No",
+    "Active": "Active",
+    "Inactive": "Inactive",
+    "Status": "Status",
+    "Notes": "Notes",
+    "Description": "Description",
+    "Image URL": "Image URL",
+    "Sort Order": "Sort Order",
+    "Optional": "Optional",
+    "Created": "Created",
+    "Code": "Code",
+    "Type": "Type",
+    "Value": "Value",
+    "Max Uses": "Max Uses",
+    "Used": "Used",
+    "Expires": "Expires",
+    "Never": "Never",
+    "Role": "Role",
+    "Phone": "Phone",
+    "Category": "Category",
+    "Prep Time": "Prep Time",
+    "min": "min",
+    "Table Number": "Table Number",
+    "Capacity": "Capacity",
+    "QR Code": "QR Code",
+    "Total": "Total",
+    "Subtotal": "Subtotal",
+    "Discount": "Discount",
+    // Dashboard
+    "Today's Revenue": "Today's Revenue",
+    "Today's Orders": "Today's Orders",
+    "Active Orders": "Active Orders",
+    "Total Tables": "Total Tables",
+    "New": "New",
+    "Preparing": "Preparing",
+    "Ready": "Ready",
+    "Delivered": "Delivered",
+    "Cancelled": "Cancelled",
+    // Kitchen
+    "Kitchen": "Kitchen",
+    "New Orders": "New Orders",
+    "No active orders": "No active orders",
+    "No orders in this column": "No orders in this column",
+    "Table": "Table",
+    "Order": "Order",
+    "New Order!": "New Order!",
+    "A new order has arrived in the kitchen.": "A new order has arrived in the kitchen.",
+    "Mark Preparing": "Mark Preparing",
+    "Mark Ready": "Mark Ready",
+    "Mark Delivered": "Mark Delivered",
+    "Cancel Order": "Cancel Order",
+    "ago": "ago",
+    "items": "items",
+    // Customer menu
     "Search menu...": "Search menu...",
     "Checkout": "Checkout",
     "Your Order": "Your Order",
     "Place Order": "Place Order",
     "Cash": "Cash",
     "Online Payment": "Online Payment",
-    "Total": "Total",
-    "Subtotal": "Subtotal",
-    "Discount": "Discount",
     "Order Confirmed!": "Order Confirmed!",
     "Back to Menu": "Back to Menu",
-    "Table": "Table",
     "No items found": "No items found.",
-    "min": "min",
-    "Add": "Add",
     "Added to cart": "Added to cart",
     "Table Unavailable": "Table Unavailable",
     "Please contact staff": "Please contact staff for assistance.",
     "Items": "Items",
     "Discount code": "Discount code",
     "Apply": "Apply",
-    "Optional": "Optional",
     "Phone Number": "Phone Number",
     "Special Notes": "Special Notes",
     "Notes placeholder": "e.g., No onions",
@@ -66,17 +119,52 @@ const translations: Record<Language, Record<string, string>> = {
     "Order Number": "Order Number",
     "Estimated Time": "Estimated Time",
     "Your order has been sent to the kitchen.": "Your order has been sent to the kitchen.",
+    // Reports
+    "Total Revenue": "Total Revenue",
+    "Completed Orders": "Completed Orders",
+    "Average Order Value": "Average Order Value",
+    "Top Selling Items": "Top Selling Items",
+    "No data available": "No data available",
+    "Today": "Today",
+    "This Week": "This Week",
+    "This Month": "This Month",
+    "All Time": "All Time",
+    "Export Excel": "Export Excel",
+    "out of": "out of",
+    "total": "total",
+    "Sales and performance metrics.": "Sales and performance metrics.",
+    // Employees
+    "Admin": "Admin",
+    "Kitchen Staff": "Kitchen Staff",
+    "Waiter": "Waiter",
+    "Add Employee": "Add Employee",
+    "Edit Employee": "Edit Employee",
+    // Discounts
+    "Percentage": "Percentage",
+    "Fixed Amount": "Fixed Amount",
+    "Add Discount": "Add Discount",
+    "Edit Discount": "Edit Discount",
+    // Categories
+    "Icon": "Icon",
+    "Add Category": "Add Category",
+    "Edit Category": "Edit Category",
+    // Menu
+    "Add Menu Item": "Add Menu Item",
+    "Edit Menu Item": "Edit Menu Item",
+    // Tables
+    "Add Table": "Add Table",
+    "Edit Table": "Edit Table",
+    "View QR Code": "View QR Code",
+    "Scan QR to order": "Scan QR to order",
+    "seats": "seats",
+    // Language
+    "Language": "Language",
+    "English": "English",
+    "Arabic": "العربية",
+    "Kurdish": "کوردی",
   },
   ku: {
-    "Add Item": "زیادکردنی بەند",
-    "Edit Item": "دەستکاریکردنی بەند",
-    "Save": "پاشەکەوتکردن",
-    "Cancel": "هەڵوەشاندنەوە",
-    "Delete": "سڕینەوە",
-    "Name": "ناو",
-    "Price": "نرخ",
-    "Available": "بەردەستە",
-    "Actions": "کردارەکان",
+    // Navigation
     "Dashboard": "داشبۆرد",
     "Menu Items": "بەندەکانی مینیو",
     "Categories": "جۆرەکان",
@@ -85,28 +173,89 @@ const translations: Record<Language, Record<string, string>> = {
     "Discounts": "داشکاندنەکان",
     "Reports": "ڕاپۆرتەکان",
     "Kitchen Panel": "پانێلی مەتبەخ",
+    "QR Menu Admin": "بەڕێوەبردنی مینیو",
+    // Common
+    "Save": "پاشەکەوتکردن",
+    "Cancel": "هەڵوەشاندنەوە",
+    "Delete": "سڕینەوە",
+    "Edit": "دەستکاری",
+    "Add": "زیادکردن",
+    "Name": "ناو",
+    "Price": "نرخ",
+    "Available": "بەردەستە",
+    "Actions": "کردارەکان",
+    "Loading...": "چاوەڕوانبە...",
+    "No data": "هیچ داتایەک نییە",
+    "Yes": "بەڵێ",
+    "No": "نەخێر",
+    "Active": "چالاک",
+    "Inactive": "ناچالاک",
+    "Status": "دۆخ",
+    "Notes": "تێبینی",
+    "Description": "وەسف",
+    "Image URL": "بەستەری وێنە",
+    "Sort Order": "ڕیزبەندی",
+    "Optional": "ئارەزووکارانە",
+    "Created": "دروستکرا",
+    "Code": "کۆد",
+    "Type": "جۆر",
+    "Value": "بەها",
+    "Max Uses": "زۆرترین بەکارهێنان",
+    "Used": "بەکارهێنراو",
+    "Expires": "بەسەردەچێت",
+    "Never": "هەرگیز",
+    "Role": "ئەرک",
+    "Phone": "تەلەفۆن",
+    "Category": "جۆر",
+    "Prep Time": "کاتی ئامادەکاری",
+    "min": "خولەک",
+    "Table Number": "ژمارەی مێز",
+    "Capacity": "ئەستەمەن",
+    "QR Code": "کۆدی QR",
+    "Total": "کۆی گشتی",
+    "Subtotal": "کۆی کاڵاکان",
+    "Discount": "داشکاندن",
+    // Dashboard
+    "Today's Revenue": "داهاتی ئەمڕۆ",
+    "Today's Orders": "داواکاریەکانی ئەمڕۆ",
+    "Active Orders": "داواکاریە چالاکەکان",
+    "Total Tables": "کۆی مێزەکان",
+    "New": "نوێ",
+    "Preparing": "ئامادەکردن",
+    "Ready": "ئامادەیە",
+    "Delivered": "گەیشتە دەستی",
+    "Cancelled": "هەڵوەشاو",
+    // Kitchen
+    "Kitchen": "مەتبەخ",
+    "New Orders": "داواکاریە نوێیەکان",
+    "No active orders": "هیچ داواکارییەکی چالاک نییە",
+    "No orders in this column": "هیچ داواکارییەک لەم ستوونەدا نییە",
+    "Table": "مێز",
+    "Order": "داواکاری",
+    "New Order!": "داواکاری نوێ!",
+    "A new order has arrived in the kitchen.": "داواکاریەکی نوێ گەیشتە مەتبەخ.",
+    "Mark Preparing": "ئامادەکردن",
+    "Mark Ready": "ئامادەیە",
+    "Mark Delivered": "گەیشتە دەستی",
+    "Cancel Order": "هەڵوەشاندنی داواکاری",
+    "ago": "پێش",
+    "items": "بەند",
+    // Customer menu
     "Search menu...": "گەڕان لە مینیو...",
     "Checkout": "مەوادەکردن",
     "Your Order": "داواکارییەکەت",
     "Place Order": "داواکاری بکە",
     "Cash": "نەقد",
     "Online Payment": "پارەدانی ئەلیکترۆنی",
-    "Total": "کۆی گشتی",
-    "Subtotal": "کۆی کاڵاکان",
-    "Discount": "داشکاندن",
     "Order Confirmed!": "داواکاری دڵنیاکرایەوە!",
     "Back to Menu": "گەڕانەوە بۆ مینیو",
-    "Table": "مێز",
     "No items found": "هیچ بەندێک نەدۆزرایەوە.",
-    "min": "خولەک",
-    "Add": "زیاد بکە",
     "Added to cart": "زیادکرا بۆ سەبەتە",
     "Table Unavailable": "مێزەکە بەردەست نییە",
-    "Please contact staff": "تکایە پەیوەندی بە کارمەندەکان بکە بۆ یارمەتی.",
+    "Please contact staff": "تکایە پەیوەندی بە کارمەندەکان بکە.",
     "Items": "بەندەکان",
     "Discount code": "کۆدی داشکاندن",
-    "Apply": "جێبەجێ بکە",
-    "Optional": "ئارەزووکارانە",
+    "Apply": "جێبەجێکردن",
     "Phone Number": "ژمارەی تەلەفۆن",
     "Special Notes": "تێبینییە تایبەتەکان",
     "Notes placeholder": "بۆ نموونە: بێ پیاز",
@@ -117,21 +266,56 @@ const translations: Record<Language, Record<string, string>> = {
     "Invalid discount code": "کۆدی داشکاندن هەڵەیە",
     "Failed to validate code": "سەرنەکەوت لە پشکنینی کۆد",
     "Discount applied!": "داشکاندن جێبەجێکرا!",
-    "Saved": "تازەکرایەوە",
+    "Saved": "پاشەکەوتکرا",
     "Order Number": "ژمارەی داواکاری",
     "Estimated Time": "کاتی پێشبینیکراو",
     "Your order has been sent to the kitchen.": "داواکارییەکەت نێردرا بۆ مەتبەخ.",
+    // Reports
+    "Total Revenue": "کۆی داهات",
+    "Completed Orders": "داواکاریە تەواوبووەکان",
+    "Average Order Value": "ناوەندی بەهای داواکاری",
+    "Top Selling Items": "زۆرترین فرۆشراوەکان",
+    "No data available": "هیچ داتایەک بەردەست نییە",
+    "Today": "ئەمڕۆ",
+    "This Week": "ئەم هەفتەیە",
+    "This Month": "ئەم مانگە",
+    "All Time": "هەمیشە",
+    "Export Excel": "دەرهێنانی Excel",
+    "out of": "لە",
+    "total": "کۆی گشتی",
+    "Sales and performance metrics.": "پێوانەی فرۆشتن و کارکردن.",
+    // Employees
+    "Admin": "بەڕێوەبەر",
+    "Kitchen Staff": "کارمەندی مەتبەخ",
+    "Waiter": "خزمەتکار",
+    "Add Employee": "زیادکردنی کارمەند",
+    "Edit Employee": "دەستکاریکردنی کارمەند",
+    // Discounts
+    "Percentage": "ڕێژە",
+    "Fixed Amount": "بڕی دیاریکراو",
+    "Add Discount": "زیادکردنی داشکاندن",
+    "Edit Discount": "دەستکاریکردنی داشکاندن",
+    // Categories
+    "Icon": "ئایکۆن",
+    "Add Category": "زیادکردنی جۆر",
+    "Edit Category": "دەستکاریکردنی جۆر",
+    // Menu
+    "Add Menu Item": "زیادکردنی بەندی مینیو",
+    "Edit Menu Item": "دەستکاریکردنی بەندی مینیو",
+    // Tables
+    "Add Table": "زیادکردنی مێز",
+    "Edit Table": "دەستکاریکردنی مێز",
+    "View QR Code": "بینینی کۆدی QR",
+    "Scan QR to order": "QR بسکانێ بۆ داواکاری",
+    "seats": "کورسی",
+    // Language
+    "Language": "زمان",
+    "English": "English",
+    "Arabic": "العربية",
+    "Kurdish": "کوردی",
   },
   ar: {
-    "Add Item": "إضافة عنصر",
-    "Edit Item": "تعديل عنصر",
-    "Save": "حفظ",
-    "Cancel": "إلغاء",
-    "Delete": "حذف",
-    "Name": "الاسم",
-    "Price": "السعر",
-    "Available": "متوفر",
-    "Actions": "الإجراءات",
+    // Navigation
     "Dashboard": "لوحة التحكم",
     "Menu Items": "عناصر القائمة",
     "Categories": "الفئات",
@@ -140,28 +324,89 @@ const translations: Record<Language, Record<string, string>> = {
     "Discounts": "الخصومات",
     "Reports": "التقارير",
     "Kitchen Panel": "لوحة المطبخ",
+    "QR Menu Admin": "إدارة القائمة",
+    // Common
+    "Save": "حفظ",
+    "Cancel": "إلغاء",
+    "Delete": "حذف",
+    "Edit": "تعديل",
+    "Add": "إضافة",
+    "Name": "الاسم",
+    "Price": "السعر",
+    "Available": "متوفر",
+    "Actions": "الإجراءات",
+    "Loading...": "جاري التحميل...",
+    "No data": "لا توجد بيانات",
+    "Yes": "نعم",
+    "No": "لا",
+    "Active": "نشط",
+    "Inactive": "غير نشط",
+    "Status": "الحالة",
+    "Notes": "ملاحظات",
+    "Description": "الوصف",
+    "Image URL": "رابط الصورة",
+    "Sort Order": "ترتيب",
+    "Optional": "اختياري",
+    "Created": "تم الإنشاء",
+    "Code": "الرمز",
+    "Type": "النوع",
+    "Value": "القيمة",
+    "Max Uses": "أقصى استخدام",
+    "Used": "المستخدم",
+    "Expires": "ينتهي",
+    "Never": "أبداً",
+    "Role": "الدور",
+    "Phone": "الهاتف",
+    "Category": "الفئة",
+    "Prep Time": "وقت التحضير",
+    "min": "دقيقة",
+    "Table Number": "رقم الطاولة",
+    "Capacity": "السعة",
+    "QR Code": "رمز QR",
+    "Total": "المجموع الكلي",
+    "Subtotal": "مجموع المنتجات",
+    "Discount": "خصم",
+    // Dashboard
+    "Today's Revenue": "إيرادات اليوم",
+    "Today's Orders": "طلبات اليوم",
+    "Active Orders": "الطلبات النشطة",
+    "Total Tables": "إجمالي الطاولات",
+    "New": "جديد",
+    "Preparing": "قيد التحضير",
+    "Ready": "جاهز",
+    "Delivered": "تم التسليم",
+    "Cancelled": "ملغى",
+    // Kitchen
+    "Kitchen": "المطبخ",
+    "New Orders": "الطلبات الجديدة",
+    "No active orders": "لا توجد طلبات نشطة",
+    "No orders in this column": "لا توجد طلبات في هذا العمود",
+    "Table": "الطاولة",
+    "Order": "الطلب",
+    "New Order!": "طلب جديد!",
+    "A new order has arrived in the kitchen.": "وصل طلب جديد إلى المطبخ.",
+    "Mark Preparing": "قيد التحضير",
+    "Mark Ready": "جاهز",
+    "Mark Delivered": "تم التسليم",
+    "Cancel Order": "إلغاء الطلب",
+    "ago": "منذ",
+    "items": "عناصر",
+    // Customer menu
     "Search menu...": "بحث في القائمة...",
     "Checkout": "الدفع",
     "Your Order": "طلبك",
     "Place Order": "تأكيد الطلب",
     "Cash": "نقداً",
     "Online Payment": "الدفع الإلكتروني",
-    "Total": "المجموع الكلي",
-    "Subtotal": "مجموع المنتجات",
-    "Discount": "خصم",
     "Order Confirmed!": "تم تأكيد الطلب!",
     "Back to Menu": "العودة للقائمة",
-    "Table": "الطاولة",
     "No items found": "لا توجد عناصر.",
-    "min": "دقيقة",
-    "Add": "أضف",
     "Added to cart": "أضيف إلى السلة",
     "Table Unavailable": "الطاولة غير متاحة",
-    "Please contact staff": "يرجى التواصل مع الموظفين للمساعدة.",
+    "Please contact staff": "يرجى التواصل مع الموظفين.",
     "Items": "العناصر",
     "Discount code": "رمز الخصم",
     "Apply": "تطبيق",
-    "Optional": "اختياري",
     "Phone Number": "رقم الهاتف",
     "Special Notes": "ملاحظات خاصة",
     "Notes placeholder": "مثلاً: بدون بصل",
@@ -176,48 +421,91 @@ const translations: Record<Language, Record<string, string>> = {
     "Order Number": "رقم الطلب",
     "Estimated Time": "الوقت المتوقع",
     "Your order has been sent to the kitchen.": "تم إرسال طلبك إلى المطبخ.",
+    // Reports
+    "Total Revenue": "إجمالي الإيرادات",
+    "Completed Orders": "الطلبات المكتملة",
+    "Average Order Value": "متوسط قيمة الطلب",
+    "Top Selling Items": "الأكثر مبيعاً",
+    "No data available": "لا توجد بيانات",
+    "Today": "اليوم",
+    "This Week": "هذا الأسبوع",
+    "This Month": "هذا الشهر",
+    "All Time": "كل الوقت",
+    "Export Excel": "تصدير Excel",
+    "out of": "من",
+    "total": "الإجمالي",
+    "Sales and performance metrics.": "مقاييس المبيعات والأداء.",
+    // Employees
+    "Admin": "مدير",
+    "Kitchen Staff": "موظف المطبخ",
+    "Waiter": "نادل",
+    "Add Employee": "إضافة موظف",
+    "Edit Employee": "تعديل موظف",
+    // Discounts
+    "Percentage": "نسبة مئوية",
+    "Fixed Amount": "مبلغ ثابت",
+    "Add Discount": "إضافة خصم",
+    "Edit Discount": "تعديل خصم",
+    // Categories
+    "Icon": "أيقونة",
+    "Add Category": "إضافة فئة",
+    "Edit Category": "تعديل فئة",
+    // Menu
+    "Add Menu Item": "إضافة عنصر",
+    "Edit Menu Item": "تعديل عنصر",
+    // Tables
+    "Add Table": "إضافة طاولة",
+    "Edit Table": "تعديل طاولة",
+    "View QR Code": "عرض رمز QR",
+    "Scan QR to order": "امسح QR للطلب",
+    "seats": "مقاعد",
+    // Language
+    "Language": "اللغة",
+    "English": "English",
+    "Arabic": "العربية",
+    "Kurdish": "کوردی",
   },
 };
 
 export function useLanguage() {
   const [language, setLanguage] = useState<Language>(() => {
-    const saved = localStorage.getItem("app-language");
-    return (saved as Language) || "en";
+    try {
+      const saved = localStorage.getItem("app-language");
+      return (saved as Language) || "en";
+    } catch {
+      return "en";
+    }
   });
 
   useEffect(() => {
-    localStorage.setItem("app-language", language);
+    try {
+      localStorage.setItem("app-language", language);
+    } catch {}
     document.documentElement.dir = language === "en" ? "ltr" : "rtl";
     document.documentElement.lang = language;
   }, [language]);
 
-  const t = (key: string): string => {
+  const t = useCallback((key: string): string => {
     return translations[language]?.[key] ?? key;
-  };
+  }, [language]);
 
-  const getLocalName = (item: LocalizedItem): string => {
+  const getLocalName = useCallback((item: LocalizedItem): string => {
     if (!item) return "";
     switch (language) {
-      case "ku":
-        return item.nameKu || item.nameEn;
-      case "ar":
-        return item.nameAr || item.nameEn;
-      default:
-        return item.nameEn;
+      case "ku": return item.nameKu || item.nameEn;
+      case "ar": return item.nameAr || item.nameEn;
+      default: return item.nameEn;
     }
-  };
+  }, [language]);
 
-  const getLocalDescription = (item: LocalizedItem): string => {
+  const getLocalDescription = useCallback((item: LocalizedItem): string => {
     if (!item) return "";
     switch (language) {
-      case "ku":
-        return item.descriptionKu || item.descriptionEn || "";
-      case "ar":
-        return item.descriptionAr || item.descriptionEn || "";
-      default:
-        return item.descriptionEn || "";
+      case "ku": return item.descriptionKu || item.descriptionEn || "";
+      case "ar": return item.descriptionAr || item.descriptionEn || "";
+      default: return item.descriptionEn || "";
     }
-  };
+  }, [language]);
 
   return { language, setLanguage, t, getLocalName, getLocalDescription, isRtl: language !== "en" };
 }

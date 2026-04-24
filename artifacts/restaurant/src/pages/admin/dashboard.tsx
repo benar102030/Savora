@@ -4,16 +4,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatIQD } from "@/lib/format";
 import { Receipt, Coins, Utensils, Table as TableIcon } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function DashboardPage() {
   const { data: dashboard, isLoading } = useGetDashboard();
+  const { t } = useLanguage();
 
   return (
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Dashboard</h2>
-          <p className="text-muted-foreground">Overview of your restaurant's performance today.</p>
+          <h2 className="text-2xl font-bold tracking-tight">{t("Dashboard")}</h2>
         </div>
 
         {isLoading || !dashboard ? (
@@ -26,7 +27,7 @@ export default function DashboardPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Today's Revenue</CardTitle>
+                <CardTitle className="text-sm font-medium">{t("Today's Revenue")}</CardTitle>
                 <Coins className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -37,7 +38,7 @@ export default function DashboardPage() {
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Today's Orders</CardTitle>
+                <CardTitle className="text-sm font-medium">{t("Today's Orders")}</CardTitle>
                 <Receipt className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -48,7 +49,7 @@ export default function DashboardPage() {
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Active Orders</CardTitle>
+                <CardTitle className="text-sm font-medium">{t("Active Orders")}</CardTitle>
                 <Utensils className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -56,13 +57,13 @@ export default function DashboardPage() {
                   {dashboard.activeOrders}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {dashboard.newOrders} New, {dashboard.preparingOrders} Preparing
+                  {dashboard.newOrders} {t("New")}, {dashboard.preparingOrders} {t("Preparing")}
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Tables</CardTitle>
+                <CardTitle className="text-sm font-medium">{t("Total Tables")}</CardTitle>
                 <TableIcon className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>

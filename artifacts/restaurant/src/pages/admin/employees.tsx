@@ -11,9 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function EmployeesPage() {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const { data: employees, isLoading } = useListEmployees();
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
@@ -21,7 +23,7 @@ export default function EmployeesPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  
+
   const [formData, setFormData] = useState<{
     name: string;
     role: EmployeeRole;
@@ -67,7 +69,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure?")) {
+    if (confirm(t("Delete") + "?")) {
       deleteEmployee.mutate({ id }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
@@ -76,12 +78,18 @@ export default function EmployeesPage() {
     }
   };
 
+  const getRoleLabel = (role: string) => {
+    if (role === "admin") return t("Admin");
+    if (role === "kitchen") return t("Kitchen Staff");
+    return t("Waiter");
+  };
+
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold tracking-tight">Employees</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{t("Employees")}</h2>
         <Button onClick={handleOpenNew} data-testid="btn-new-employee">
-          <Plus className="mr-2 h-4 w-4" /> Add Employee
+          <Plus className="me-2 h-4 w-4" /> {t("Add Employee")}
         </Button>
       </div>
 
@@ -89,23 +97,23 @@ export default function EmployeesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Active</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Role")}</TableHead>
+              <TableHead>{t("Phone")}</TableHead>
+              <TableHead>{t("Active")}</TableHead>
+              <TableHead>{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={5}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
             ) : employees?.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-4 text-muted-foreground">No employees found</TableCell></TableRow>
+              <TableRow><TableCell colSpan={5} className="text-center py-4 text-muted-foreground">{t("No data")}</TableCell></TableRow>
             ) : (
               employees?.map(employee => (
                 <TableRow key={employee.id}>
                   <TableCell>{employee.name}</TableCell>
-                  <TableCell className="capitalize">{employee.role}</TableCell>
+                  <TableCell>{getRoleLabel(employee.role)}</TableCell>
                   <TableCell>{employee.phone}</TableCell>
                   <TableCell>
                     <Switch checked={employee.isActive} onCheckedChange={(val) => updateEmployee.mutate({id: employee.id, data: {isActive: val}}, {onSuccess: () => queryClient.invalidateQueries({ queryKey: getListEmployeesQueryKey() })})} />
@@ -126,31 +134,31 @@ export default function EmployeesPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Employee" : "New Employee"}</DialogTitle>
+            <DialogTitle>{editingId ? t("Edit Employee") : t("Add Employee")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Name</Label>
+              <Label>{t("Name")}</Label>
               <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
             </div>
             <div className="space-y-2">
-              <Label>Role</Label>
+              <Label>{t("Role")}</Label>
               <Select value={formData.role} onValueChange={(v: string) => setFormData({...formData, role: v as EmployeeRole})}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={EmployeeRole.admin}>Admin</SelectItem>
-                  <SelectItem value={EmployeeRole.kitchen}>Kitchen</SelectItem>
-                  <SelectItem value={EmployeeRole.waiter}>Waiter</SelectItem>
+                  <SelectItem value={EmployeeRole.admin}>{t("Admin")}</SelectItem>
+                  <SelectItem value={EmployeeRole.kitchen}>{t("Kitchen Staff")}</SelectItem>
+                  <SelectItem value={EmployeeRole.waiter}>{t("Waiter")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Phone</Label>
+              <Label>{t("Phone")}</Label>
               <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
             </div>
-            <Button className="w-full" onClick={handleSave}>Save</Button>
+            <Button className="w-full" onClick={handleSave}>{t("Save")}</Button>
           </div>
         </DialogContent>
       </Dialog>

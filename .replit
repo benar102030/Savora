@@ -33,4 +33,3 @@ externalPort = 3000
 [userenv]
 
 [userenv.shared]
-ADMIN_API_KEY = "restaurant-admin-2024"
