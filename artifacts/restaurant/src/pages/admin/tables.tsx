@@ -1,5 +1,5 @@
 import { AdminLayout } from "@/components/layout/admin-layout";
-import { useListTables, useCreateTable, useUpdateTable, useDeleteTable, getListTablesQueryKey } from "@workspace/api-client-react";
+import { useListTables, useCreateTable, useUpdateTable, useDeleteTable, getListTablesQueryKey, type RestaurantTable } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +33,7 @@ export default function TablesPage() {
     setIsDialogOpen(true);
   };
 
-  const handleOpenEdit = (table: any) => {
+  const handleOpenEdit = (table: RestaurantTable) => {
     setFormData({
       tableNumber: table.tableNumber,
       name: table.name,

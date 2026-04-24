@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from "react";
-import { useListOrders, useUpdateOrderStatus, OrderStatus, getListOrdersQueryKey } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { useListOrders, useUpdateOrderStatus, OrderStatus, getListOrdersQueryKey, type UpdateOrderStatusBodyStatus } from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,13 +19,12 @@ const COLUMNS = [
 export default function KitchenPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playBeepRef = useRef<(() => void) | null>(null);
   const [previousOrderIds, setPreviousOrderIds] = useState<Set<number>>(new Set());
   
   const { data: orders, isLoading } = useListOrders(undefined, { query: { queryKey: getListOrdersQueryKey() }});
   const updateStatus = useUpdateOrderStatus();
 
-  // Polling every 10s
   useEffect(() => {
     const interval = setInterval(() => {
       queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
@@ -33,44 +32,47 @@ export default function KitchenPage() {
     return () => clearInterval(interval);
   }, [queryClient]);
 
-  // Setup audio
   useEffect(() => {
+    let oscillator: OscillatorNode | null = null;
+    let audioContext: AudioContext | null = null;
     try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      oscillator.type = 'sine';
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      audioContext = new AudioCtx();
+      oscillator = audioContext.createOscillator();
+      oscillator.type = "sine";
       oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
       const gainNode = audioContext.createGain();
       gainNode.gain.setValueAtTime(0, audioContext.currentTime);
       oscillator.connect(gainNode);
       gainNode.connect(audioContext.destination);
       oscillator.start();
-      
-      const playBeep = () => {
+
+      playBeepRef.current = () => {
+        if (!audioContext) return;
         gainNode.gain.cancelScheduledValues(audioContext.currentTime);
         gainNode.gain.setValueAtTime(1, audioContext.currentTime);
         gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.5);
       };
-      
-      (window as any).playBeep = playBeep;
-      
     } catch (e) {
       console.error("Audio context error", e);
     }
+    return () => {
+      oscillator?.stop();
+      audioContext?.close();
+    };
   }, []);
 
-  // Check for new orders to beep
   useEffect(() => {
     if (!orders) return;
-    
     const newOrders = orders.filter(o => o.status === OrderStatus.new);
     const currentNewIds = new Set(newOrders.map(o => o.id));
-    
+
     setPreviousOrderIds(prev => {
       if (prev.size > 0) {
         const hasNew = [...currentNewIds].some(id => !prev.has(id));
-        if (hasNew && (window as any).playBeep) {
-          (window as any).playBeep();
+        if (hasNew && playBeepRef.current) {
+          playBeepRef.current();
           toast({ title: "New Order!", description: "A new order has arrived in the kitchen." });
         }
       }
@@ -78,7 +80,7 @@ export default function KitchenPage() {
     });
   }, [orders, toast]);
 
-  const handleUpdateStatus = (id: number, status: any) => {
+  const handleUpdateStatus = (id: number, status: UpdateOrderStatusBodyStatus) => {
     updateStatus.mutate({ id, data: { status } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
@@ -112,7 +114,6 @@ export default function KitchenPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 overflow-hidden">
           {COLUMNS.map(col => {
             const columnOrders = activeOrders.filter(o => o.status === col.status);
-            
             return (
               <div key={col.status} className="flex flex-col h-full bg-muted/30 rounded-xl border border-border/50 overflow-hidden">
                 <div className={`p-3 font-medium border-b flex items-center justify-between ${col.color}`}>
@@ -163,22 +164,22 @@ export default function KitchenPage() {
                         </CardContent>
                         <CardFooter className="p-3 pt-0 gap-2 flex-wrap">
                           {col.status === OrderStatus.new && (
-                            <Button size="sm" className="w-full" onClick={() => handleUpdateStatus(order.id, OrderStatus.preparing)} data-testid={`btn-start-${order.id}`}>
+                            <Button size="sm" className="w-full" onClick={() => handleUpdateStatus(order.id, OrderStatus.preparing as UpdateOrderStatusBodyStatus)} data-testid={`btn-start-${order.id}`}>
                               Start Preparing
                             </Button>
                           )}
                           {col.status === OrderStatus.preparing && (
-                            <Button size="sm" className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleUpdateStatus(order.id, OrderStatus.ready)} data-testid={`btn-ready-${order.id}`}>
+                            <Button size="sm" className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleUpdateStatus(order.id, OrderStatus.ready as UpdateOrderStatusBodyStatus)} data-testid={`btn-ready-${order.id}`}>
                               Mark Ready
                             </Button>
                           )}
                           {col.status === OrderStatus.ready && (
-                            <Button size="sm" className="w-full" variant="outline" onClick={() => handleUpdateStatus(order.id, OrderStatus.delivered)} data-testid={`btn-deliver-${order.id}`}>
+                            <Button size="sm" className="w-full" variant="outline" onClick={() => handleUpdateStatus(order.id, OrderStatus.delivered as UpdateOrderStatusBodyStatus)} data-testid={`btn-deliver-${order.id}`}>
                               <CheckCircle2 className="h-4 w-4 mr-2" /> Delivered
                             </Button>
                           )}
                           {col.status === OrderStatus.new && (
-                            <Button size="sm" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleUpdateStatus(order.id, OrderStatus.cancelled)} data-testid={`btn-cancel-${order.id}`}>
+                            <Button size="sm" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleUpdateStatus(order.id, OrderStatus.cancelled as UpdateOrderStatusBodyStatus)} data-testid={`btn-cancel-${order.id}`}>
                               <XCircle className="h-4 w-4 mr-2" /> Cancel
                             </Button>
                           )}

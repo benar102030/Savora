@@ -1,5 +1,5 @@
 import { AdminLayout } from "@/components/layout/admin-layout";
-import { useListMenuItems, useCreateMenuItem, useUpdateMenuItem, useDeleteMenuItem, getListMenuItemsQueryKey, useListCategories } from "@workspace/api-client-react";
+import { useListMenuItems, useCreateMenuItem, useUpdateMenuItem, useDeleteMenuItem, getListMenuItemsQueryKey, useListCategories, type MenuItem } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -44,12 +44,12 @@ export default function MenuItemsPage() {
     setIsDialogOpen(true);
   };
 
-  const handleOpenEdit = (item: any) => {
+  const handleOpenEdit = (item: MenuItem) => {
     setFormData({
       categoryId: item.categoryId,
       nameKu: item.nameKu, nameAr: item.nameAr, nameEn: item.nameEn,
       descriptionKu: item.descriptionKu || "", descriptionAr: item.descriptionAr || "", descriptionEn: item.descriptionEn || "",
-      price: item.price, imageUrl: item.imageUrl || "", preparationTime: item.preparationTime || 15, sortOrder: item.sortOrder,
+      price: Number(item.price), imageUrl: item.imageUrl || "", preparationTime: item.preparationTime || 15, sortOrder: item.sortOrder,
       isAvailable: item.isAvailable
     });
     setEditingId(item.id);

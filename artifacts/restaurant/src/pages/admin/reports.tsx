@@ -3,34 +3,64 @@ import { useGetReportSummary, useGetTopItems, GetReportSummaryPeriod, getGetRepo
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { formatIQD } from "@/lib/format";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Download } from "lucide-react";
 
 export default function ReportsPage() {
   const [period, setPeriod] = useState<GetReportSummaryPeriod>(GetReportSummaryPeriod.today);
+  const [isExporting, setIsExporting] = useState(false);
   
   const { data: summary, isLoading: isLoadingSummary } = useGetReportSummary({ period }, { query: { queryKey: [...getGetReportSummaryQueryKey(), period] } });
   const { data: topItems, isLoading: isLoadingItems } = useGetTopItems({ limit: 10 });
 
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const response = await fetch(`/api/reports/export?period=${period}`);
+      if (!response.ok) throw new Error("Export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `report-${period}-${new Date().toISOString().split("T")[0]}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Export error", err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <AdminLayout>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Reports</h2>
           <p className="text-muted-foreground">Sales and performance metrics.</p>
         </div>
-        <Select value={period} onValueChange={(v: any) => setPeriod(v)}>
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Select period" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={GetReportSummaryPeriod.today}>Today</SelectItem>
-            <SelectItem value={GetReportSummaryPeriod.weekly}>This Week</SelectItem>
-            <SelectItem value={GetReportSummaryPeriod.monthly}>This Month</SelectItem>
-            <SelectItem value={GetReportSummaryPeriod.all}>All Time</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-3">
+          <Select value={period} onValueChange={(v: string) => setPeriod(v as GetReportSummaryPeriod)}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Select period" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={GetReportSummaryPeriod.today}>Today</SelectItem>
+              <SelectItem value={GetReportSummaryPeriod.weekly}>This Week</SelectItem>
+              <SelectItem value={GetReportSummaryPeriod.monthly}>This Month</SelectItem>
+              <SelectItem value={GetReportSummaryPeriod.all}>All Time</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={handleExport} disabled={isExporting} data-testid="export-excel-btn">
+            <Download className="h-4 w-4 mr-2" />
+            {isExporting ? "Exporting..." : "Export Excel"}
+          </Button>
+        </div>
       </div>
 
       {isLoadingSummary ? (
@@ -81,7 +111,7 @@ export default function ReportsPage() {
                   <BarChart data={topItems} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 50 }}>
                     <XAxis type="number" hide />
                     <YAxis dataKey="nameEn" type="category" tickLine={false} axisLine={false} fontSize={12} width={100} />
-                    <Tooltip cursor={{ fill: 'transparent' }} formatter={(value: number) => [`${value} orders`, "Orders"]} />
+                    <Tooltip cursor={{ fill: "transparent" }} formatter={(value: number) => [`${value} orders`, "Orders"]} />
                     <Bar dataKey="totalOrders" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={24} />
                   </BarChart>
                 </ResponsiveContainer>

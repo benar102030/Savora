@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { ordersTable, orderItemsTable, menuItemsTable, restaurantTablesTable } from "@workspace/db";
 import { GetReportSummaryQueryParams, GetTopItemsQueryParams } from "@workspace/api-zod";
 import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
+import * as XLSX from "xlsx";
 
 const router: IRouter = Router();
 
@@ -206,6 +207,95 @@ router.get("/reports/dashboard", async (req, res) => {
       totalMenuItems: itemCount,
       recentOrders: recentOrdersWithItems,
     });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/reports/export", async (req, res) => {
+  try {
+    const { period } = req.query as { period?: string };
+    const now = new Date();
+    let startDate: Date | undefined;
+
+    if (period === "today") {
+      startDate = new Date(now);
+      startDate.setHours(0, 0, 0, 0);
+    } else if (period === "weekly") {
+      startDate = new Date(now);
+      startDate.setDate(startDate.getDate() - 7);
+    } else if (period === "monthly") {
+      startDate = new Date(now);
+      startDate.setDate(1);
+      startDate.setHours(0, 0, 0, 0);
+    }
+
+    const orders = await db
+      .select({
+        orderId: ordersTable.id,
+        createdAt: ordersTable.createdAt,
+        tableNumber: restaurantTablesTable.tableNumber,
+        status: ordersTable.status,
+        customerName: ordersTable.customerName,
+        customerPhone: ordersTable.customerPhone,
+        subtotal: ordersTable.subtotal,
+        discountAmount: ordersTable.discountAmount,
+        total: ordersTable.total,
+        paymentMethod: ordersTable.paymentMethod,
+      })
+      .from(ordersTable)
+      .leftJoin(restaurantTablesTable, eq(ordersTable.tableId, restaurantTablesTable.id))
+      .where(startDate ? gte(ordersTable.createdAt, startDate) : undefined)
+      .orderBy(desc(ordersTable.createdAt));
+
+    const orderItems = await db
+      .select({
+        orderId: orderItemsTable.orderId,
+        nameEn: menuItemsTable.nameEn,
+        nameKu: menuItemsTable.nameKu,
+        quantity: orderItemsTable.quantity,
+        unitPrice: orderItemsTable.unitPrice,
+      })
+      .from(orderItemsTable)
+      .leftJoin(menuItemsTable, eq(orderItemsTable.menuItemId, menuItemsTable.id));
+
+    const ordersWs = XLSX.utils.json_to_sheet(
+      orders.map(o => ({
+        "Order ID": o.orderId,
+        "Date": o.createdAt ? new Date(o.createdAt).toLocaleString() : "",
+        "Table": o.tableNumber ?? "",
+        "Status": o.status,
+        "Customer Name": o.customerName ?? "",
+        "Customer Phone": o.customerPhone ?? "",
+        "Subtotal (IQD)": Number(o.subtotal),
+        "Discount (IQD)": Number(o.discountAmount ?? 0),
+        "Total (IQD)": Number(o.total),
+        "Payment Method": o.paymentMethod,
+      }))
+    );
+
+    const itemsWs = XLSX.utils.json_to_sheet(
+      orderItems.map(i => ({
+        "Order ID": i.orderId,
+        "Item (EN)": i.nameEn ?? "",
+        "Item (KU)": i.nameKu ?? "",
+        "Quantity": i.quantity,
+        "Unit Price (IQD)": Number(i.unitPrice),
+        "Line Total (IQD)": i.quantity * Number(i.unitPrice),
+      }))
+    );
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ordersWs, "Orders");
+    XLSX.utils.book_append_sheet(wb, itemsWs, "Order Items");
+
+    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    const filename = `report-${period || "all"}-${new Date().toISOString().split("T")[0]}.xlsx`;
+
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(buffer);
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Internal server error" });

@@ -109,7 +109,7 @@ export default function DiscountsPage() {
             </div>
             <div className="space-y-2">
               <Label>Type</Label>
-              <Select value={formData.type} onValueChange={(v: any) => setFormData({...formData, type: v})}>
+              <Select value={formData.type} onValueChange={(v: string) => setFormData({...formData, type: v as DiscountCodeType})}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>

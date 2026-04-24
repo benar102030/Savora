@@ -1,5 +1,5 @@
 import { AdminLayout } from "@/components/layout/admin-layout";
-import { useListEmployees, useCreateEmployee, useUpdateEmployee, useDeleteEmployee, getListEmployeesQueryKey, EmployeeRole } from "@workspace/api-client-react";
+import { useListEmployees, useCreateEmployee, useUpdateEmployee, useDeleteEmployee, getListEmployeesQueryKey, EmployeeRole, type Employee } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,7 +22,12 @@ export default function EmployeesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    role: EmployeeRole;
+    phone: string;
+    isActive: boolean;
+  }>({
     name: "", role: EmployeeRole.waiter, phone: "", isActive: true
   });
 
@@ -32,7 +37,7 @@ export default function EmployeesPage() {
     setIsDialogOpen(true);
   };
 
-  const handleOpenEdit = (employee: any) => {
+  const handleOpenEdit = (employee: Employee) => {
     setFormData({
       name: employee.name,
       role: employee.role,
@@ -130,7 +135,7 @@ export default function EmployeesPage() {
             </div>
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={formData.role} onValueChange={(v: any) => setFormData({...formData, role: v})}>
+              <Select value={formData.role} onValueChange={(v: string) => setFormData({...formData, role: v as EmployeeRole})}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>

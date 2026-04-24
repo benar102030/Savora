@@ -79,10 +79,7 @@ router.get("/orders", async (req, res) => {
       .orderBy(desc(ordersTable.createdAt));
 
     const ordersWithItems = await Promise.all(
-      orders.map(async (order) => {
-        const fullOrder = await getFullOrder(order.id);
-        return fullOrder;
-      })
+      orders.map(async (order) => getFullOrder(order.id))
     );
 
     res.json(ordersWithItems.filter(Boolean));
@@ -96,77 +93,86 @@ router.post("/orders", async (req, res) => {
   try {
     const body = CreateOrderBody.parse(req.body);
 
-    const [table] = await db.select().from(restaurantTablesTable).where(eq(restaurantTablesTable.id, body.tableId));
-    if (!table) {
-      res.status(404).json({ error: "Table not found" });
-      return;
-    }
+    const result = await db.transaction(async (tx) => {
+      const [table] = await tx.select().from(restaurantTablesTable).where(eq(restaurantTablesTable.id, body.tableId));
+      if (!table) throw new Error("TABLE_NOT_FOUND");
 
-    let discountAmount = 0;
-    if (body.discountCode) {
-      const [discount] = await db.select().from(discountCodesTable)
-        .where(eq(discountCodesTable.code, body.discountCode.toUpperCase()));
-      if (discount && discount.isActive && (!discount.maxUses || discount.usedCount < discount.maxUses)) {
-        if (!discount.expiresAt || discount.expiresAt > new Date()) {
-          const subtotal = await Promise.all(
-            body.items.map(async (item) => {
-              const [menuItem] = await db.select().from(menuItemsTable).where(eq(menuItemsTable.id, item.menuItemId));
-              return menuItem ? Number(menuItem.price) * item.quantity : 0;
-            })
-          ).then(prices => prices.reduce((a, b) => a + b, 0));
+      const itemsWithPrices = await Promise.all(
+        body.items.map(async (item) => {
+          const [menuItem] = await tx.select().from(menuItemsTable).where(eq(menuItemsTable.id, item.menuItemId));
+          if (!menuItem) throw new Error(`MENU_ITEM_NOT_FOUND:${item.menuItemId}`);
+          return { ...item, unitPrice: Number(menuItem.price), menuItem };
+        })
+      );
 
+      const subtotal = itemsWithPrices.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+
+      let discountAmount = 0;
+      let discountCodeUsed: string | undefined;
+
+      if (body.discountCode) {
+        const [discount] = await tx.select().from(discountCodesTable)
+          .where(eq(discountCodesTable.code, body.discountCode.toUpperCase()));
+        if (
+          discount &&
+          discount.isActive &&
+          (!discount.maxUses || discount.usedCount < discount.maxUses) &&
+          (!discount.expiresAt || discount.expiresAt > new Date())
+        ) {
           if (discount.type === "percentage") {
             discountAmount = Math.round((subtotal * Number(discount.value)) / 100);
           } else {
             discountAmount = Number(discount.value);
           }
-          await db.update(discountCodesTable)
+          discountCodeUsed = discount.code;
+          await tx.update(discountCodesTable)
             .set({ usedCount: discount.usedCount + 1 })
             .where(eq(discountCodesTable.id, discount.id));
         }
       }
-    }
 
-    const itemsWithPrices = await Promise.all(
-      body.items.map(async (item) => {
-        const [menuItem] = await db.select().from(menuItemsTable).where(eq(menuItemsTable.id, item.menuItemId));
-        if (!menuItem) throw new Error(`Menu item ${item.menuItemId} not found`);
-        return { ...item, unitPrice: Number(menuItem.price), menuItem };
-      })
-    );
+      const total = Math.max(0, subtotal - discountAmount);
+      const maxPrepTime = Math.max(...itemsWithPrices.map(i => i.menuItem.preparationTime ?? 15));
 
-    const subtotal = itemsWithPrices.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-    const total = Math.max(0, subtotal - discountAmount);
-    const maxPrepTime = Math.max(...itemsWithPrices.map(i => i.menuItem.preparationTime ?? 15));
+      const [order] = await tx.insert(ordersTable).values({
+        tableId: body.tableId,
+        tableNumber: table.tableNumber,
+        customerPhone: body.customerPhone,
+        customerName: body.customerName,
+        notes: body.notes,
+        status: "new",
+        paymentMethod: body.paymentMethod,
+        discountCode: discountCodeUsed,
+        discountAmount: String(discountAmount),
+        subtotal: String(subtotal),
+        total: String(total),
+        estimatedTime: maxPrepTime,
+      }).returning();
 
-    const [order] = await db.insert(ordersTable).values({
-      tableId: body.tableId,
-      tableNumber: table.tableNumber,
-      customerPhone: body.customerPhone,
-      customerName: body.customerName,
-      notes: body.notes,
-      status: "new",
-      paymentMethod: body.paymentMethod,
-      discountCode: body.discountCode?.toUpperCase(),
-      discountAmount: String(discountAmount),
-      subtotal: String(subtotal),
-      total: String(total),
-      estimatedTime: maxPrepTime,
-    }).returning();
+      await tx.insert(orderItemsTable).values(
+        itemsWithPrices.map(item => ({
+          orderId: order.id,
+          menuItemId: item.menuItemId,
+          quantity: item.quantity,
+          unitPrice: String(item.unitPrice),
+          notes: item.notes,
+        }))
+      );
 
-    await db.insert(orderItemsTable).values(
-      itemsWithPrices.map(item => ({
-        orderId: order.id,
-        menuItemId: item.menuItemId,
-        quantity: item.quantity,
-        unitPrice: String(item.unitPrice),
-        notes: item.notes,
-      }))
-    );
+      return order;
+    });
 
-    const fullOrder = await getFullOrder(order.id);
+    const fullOrder = await getFullOrder(result.id);
     res.status(201).json(fullOrder);
   } catch (err) {
+    if (err instanceof Error && err.message === "TABLE_NOT_FOUND") {
+      res.status(404).json({ error: "Table not found" });
+      return;
+    }
+    if (err instanceof Error && err.message.startsWith("MENU_ITEM_NOT_FOUND")) {
+      res.status(404).json({ error: "One or more menu items not found" });
+      return;
+    }
     req.log.error(err);
     res.status(400).json({ error: "Bad request" });
   }
