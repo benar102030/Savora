@@ -55,6 +55,8 @@ export const employeesTable = pgTable("employees", {
   name: text("name").notNull(),
   role: text("role").notNull().$type<"admin" | "kitchen" | "waiter">(),
   phone: text("phone"),
+  username: text("username").unique(),
+  passwordHash: text("password_hash"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

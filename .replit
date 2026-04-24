@@ -37,3 +37,4 @@ externalPort = 3000
 [userenv]
 
 [userenv.shared]
+JWT_SECRET = "qrmenu-super-secret-jwt-key-restaurant-2025"

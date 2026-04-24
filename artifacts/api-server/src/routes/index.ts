@@ -7,11 +7,13 @@ import ordersRouter from "./orders";
 import employeesRouter from "./employees";
 import discountsRouter from "./discounts";
 import reportsRouter from "./reports";
+import authRouter from "./auth";
 import { adminAuth } from "../middleware/admin-auth";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
 router.use(adminAuth);
 router.use(ordersRouter);
 router.use(menuItemsRouter);

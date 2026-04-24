@@ -1,9 +1,11 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/hooks/use-cart";
+import { AuthProvider, useAuth, type UserRole } from "@/hooks/use-auth";
+import LoginPage from "@/pages/login";
+import { ReactNode } from "react";
 
 // Admin
 import DashboardPage from "@/pages/admin/dashboard";
@@ -20,6 +22,8 @@ import KitchenPage from "@/pages/kitchen";
 // Customer
 import CustomerMenuPage from "@/pages/menu/[tableId]";
 
+import NotFound from "@/pages/not-found";
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -29,20 +33,82 @@ const queryClient = new QueryClient({
   },
 });
 
+function ProtectedRoute({ allowedRoles, children }: { allowedRoles: UserRole[]; children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const [location] = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    if (user.role === "kitchen" || user.role === "waiter") {
+      return <Redirect to="/kitchen" />;
+    }
+    return <Redirect to="/admin" />;
+  }
+
+  return <>{children}</>;
+}
+
 function Router() {
   return (
     <Switch>
+      {/* Public customer route */}
       <Route path="/menu/:tableId" component={CustomerMenuPage} />
-      <Route path="/kitchen" component={KitchenPage} />
-      <Route path="/admin" component={DashboardPage} />
-      <Route path="/admin/menu" component={MenuItemsPage} />
-      <Route path="/admin/categories" component={CategoriesPage} />
-      <Route path="/admin/tables" component={TablesPage} />
-      <Route path="/admin/employees" component={EmployeesPage} />
-      <Route path="/admin/discounts" component={DiscountsPage} />
-      <Route path="/admin/reports" component={ReportsPage} />
+
+      {/* Protected routes */}
+      <Route path="/kitchen" component={() => (
+        <ProtectedRoute allowedRoles={["admin", "kitchen", "waiter"]}>
+          <KitchenPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <DashboardPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/menu" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <MenuItemsPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/categories" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <CategoriesPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/tables" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <TablesPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/employees" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <EmployeesPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/discounts" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <DiscountsPage />
+        </ProtectedRoute>
+      )} />
+      <Route path="/admin/reports" component={() => (
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <ReportsPage />
+        </ProtectedRoute>
+      )} />
+
       <Route path="/" component={() => {
-        window.location.href = "/admin";
+        window.location.href = import.meta.env.BASE_URL + "admin";
         return null;
       }} />
       <Route component={NotFound} />
@@ -55,9 +121,11 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <CartProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
+          <AuthProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+          </AuthProvider>
         </CartProvider>
         <Toaster />
       </TooltipProvider>
