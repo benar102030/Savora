@@ -21,6 +21,7 @@ import KitchenPage from "@/pages/kitchen";
 
 // Customer
 import CustomerMenuPage from "@/pages/menu/[tableId]";
+import OrderTrackingPage from "@/pages/menu/track";
 
 import NotFound from "@/pages/not-found";
 
@@ -62,7 +63,8 @@ function ProtectedRoute({ allowedRoles, children }: { allowedRoles: UserRole[]; 
 function Router() {
   return (
     <Switch>
-      {/* Public customer route */}
+      {/* Public customer routes */}
+      <Route path="/menu/:tableId/track/:orderId" component={OrderTrackingPage} />
       <Route path="/menu/:tableId" component={CustomerMenuPage} />
 
       {/* Protected routes */}

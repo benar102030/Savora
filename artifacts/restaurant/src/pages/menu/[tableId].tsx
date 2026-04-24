@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import {
   useGetTable, useListCategories, useListMenuItems,
   useCreateOrder, CreateOrderBodyPaymentMethod
@@ -9,17 +9,17 @@ import { useLanguage } from "@/hooks/use-language";
 import { useCart } from "@/hooks/use-cart";
 import { formatIQD } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
-  Search, ShoppingCart, Plus, Minus, Clock, CheckCircle2,
+  Search, ShoppingCart, Plus, Minus, Clock,
   Tag, UtensilsCrossed, X, ChevronRight, Sparkles
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function CustomerMenuPage() {
   const { tableId } = useParams();
+  const [, navigate] = useLocation();
   const tId = parseInt(tableId || "1");
   const { toast } = useToast();
   const { t, getLocalName, getLocalDescription, isRtl } = useLanguage();
@@ -37,8 +37,6 @@ export default function CustomerMenuPage() {
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
-  const [isSuccessOpen, setIsSuccessOpen] = useState(false);
-  const [successData, setSuccessData] = useState<{ id: number; estimatedTime?: number } | null>(null);
   const [discountInput, setDiscountInput] = useState("");
   const [discountError, setDiscountError] = useState("");
   const [isValidatingDiscount, setIsValidatingDiscount] = useState(false);
@@ -110,10 +108,10 @@ export default function CustomerMenuPage() {
       }
     }, {
       onSuccess: (data) => {
-        setSuccessData(data as { id: number; estimatedTime?: number });
+        const order = data as { id: number; estimatedTime?: number };
         clearCart();
         setCartOpen(false);
-        setIsSuccessOpen(true);
+        navigate(`/menu/${tableId}/track/${order.id}`);
       },
       onError: () => {
         toast({ variant: "destructive", title: t("Order failed"), description: t("Please try again") });
@@ -548,37 +546,6 @@ export default function CustomerMenuPage() {
           </div>
         )}
 
-        {/* Success dialog */}
-        <Dialog open={isSuccessOpen} onOpenChange={setIsSuccessOpen}>
-          <DialogContent className="sm:max-w-sm text-center p-8 rounded-3xl" dir={isRtl ? "rtl" : "ltr"}>
-            <div className="mx-auto w-20 h-20 rounded-3xl flex items-center justify-center mb-5"
-              style={{ background: "rgba(34,197,94,.1)", border: "1px solid rgba(34,197,94,.25)" }}>
-              <CheckCircle2 className="w-10 h-10" style={{ color: "#22c55e" }} />
-            </div>
-            <DialogTitle className="text-2xl font-bold mb-2" style={{ color: "hsl(var(--foreground))" }}>
-              {t("Order Confirmed!")}
-            </DialogTitle>
-            <p className="text-sm mb-6" style={{ color: "hsl(var(--muted-foreground))" }}>
-              {t("Your order has been sent to the kitchen.")}
-            </p>
-            <div className="rounded-2xl p-4 mb-5 space-y-2"
-              style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))" }}>
-              <div className="flex justify-between text-sm">
-                <span style={{ color: "hsl(var(--muted-foreground))" }}>{t("Order Number")}:</span>
-                <span className="font-bold" style={{ color: "hsl(var(--foreground))" }}>#{successData?.id}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span style={{ color: "hsl(var(--muted-foreground))" }}>{t("Estimated Time")}:</span>
-                <span className="font-bold" style={{ color: "#f59e0b" }}>~{successData?.estimatedTime || 15} {t("min")}</span>
-              </div>
-            </div>
-            <button onClick={() => setIsSuccessOpen(false)}
-              className="w-full py-3 rounded-2xl font-bold transition-all"
-              style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff", boxShadow: "0 4px 16px rgba(245,158,11,.3)" }}>
-              {t("Back to Menu")}
-            </button>
-          </DialogContent>
-        </Dialog>
       </div>
     </CustomerLayout>
   );
