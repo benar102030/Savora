@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import {
   useListOrders, useUpdateOrderStatus, OrderStatus,
   getListOrdersQueryKey, type UpdateOrderStatusBodyStatus
@@ -9,12 +9,21 @@ import { formatIQD } from "@/lib/format";
 import { formatDistanceToNow } from "date-fns";
 import {
   ChefHat, CheckCircle2, Clock, XCircle, UtensilsCrossed,
-  Globe, Flame, AlertCircle, LogOut, ArrowLeft
+  Flame, AlertCircle, LogOut, ArrowLeft, BellRing, Receipt, X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage, type Language } from "@/hooks/use-language";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
+
+interface TableRequest {
+  id: number;
+  tableId: number;
+  tableNumber: number;
+  type: "call_waiter" | "request_bill";
+  status: "pending" | "done";
+  createdAt: string;
+}
 
 const cols = (t: (k: string) => string) => [
   {
@@ -50,12 +59,59 @@ export default function KitchenPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const { user, logout } = useAuth();
+  const { user, logout, token } = useAuth();
   const playBeepRef = useRef<(() => void) | null>(null);
+  const playChimeRef = useRef<(() => void) | null>(null);
   const [prevIds, setPrevIds] = useState<Set<number>>(new Set());
+  const [requests, setRequests] = useState<TableRequest[]>([]);
+  const [prevRequestIds, setPrevRequestIds] = useState<Set<number>>(new Set());
 
   const { data: orders, isLoading } = useListOrders(undefined, { query: { queryKey: getListOrdersQueryKey() } });
   const updateStatus = useUpdateOrderStatus();
+
+  const fetchRequests = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch("/api/requests?status=pending", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data: TableRequest[] = await res.json();
+      setRequests(data);
+      setPrevRequestIds(prev => {
+        const newIds = new Set(data.map(r => r.id));
+        if (prev.size > 0 && [...newIds].some(id => !prev.has(id))) {
+          playChimeRef.current?.();
+          const newest = data.find(r => !prev.has(r.id));
+          if (newest) {
+            toast({
+              title: `🔔 ${newest.type === "call_waiter" ? t("Call Waiter Request") : t("Bill Request")}`,
+              description: `${t("Table")} ${newest.tableNumber}`,
+            });
+          }
+        }
+        return newIds;
+      });
+    } catch { /* silent */ }
+  }, [token, toast, t]);
+
+  const dismissRequest = useCallback(async (id: number) => {
+    if (!token) return;
+    try {
+      await fetch(`/api/requests/${id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "done" }),
+      });
+      setRequests(prev => prev.filter(r => r.id !== id));
+    } catch { /* silent */ }
+  }, [token]);
+
+  useEffect(() => {
+    fetchRequests();
+    const iv = setInterval(fetchRequests, 5000);
+    return () => clearInterval(iv);
+  }, [fetchRequests]);
 
   useEffect(() => {
     const iv = setInterval(() => queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() }), 8000);
@@ -64,11 +120,13 @@ export default function KitchenPage() {
 
   useEffect(() => {
     let osc: OscillatorNode | null = null;
+    let chimeOsc: OscillatorNode | null = null;
     let ctx: AudioContext | null = null;
     try {
       const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       ctx = new AC();
+
       osc = ctx.createOscillator();
       osc.type = "sine";
       osc.frequency.setValueAtTime(880, ctx.currentTime);
@@ -83,8 +141,25 @@ export default function KitchenPage() {
         g.gain.setValueAtTime(1, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
       };
+
+      chimeOsc = ctx.createOscillator();
+      chimeOsc.type = "sine";
+      chimeOsc.frequency.setValueAtTime(1200, ctx.currentTime);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0, ctx.currentTime);
+      chimeOsc.connect(g2);
+      g2.connect(ctx.destination);
+      chimeOsc.start();
+      playChimeRef.current = () => {
+        if (!ctx) return;
+        g2.gain.cancelScheduledValues(ctx.currentTime);
+        g2.gain.setValueAtTime(0.8, ctx.currentTime);
+        g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        chimeOsc!.frequency.setValueAtTime(1200, ctx.currentTime);
+        chimeOsc!.frequency.setValueAtTime(1400, ctx.currentTime + 0.15);
+      };
     } catch { /* silent */ }
-    return () => { osc?.stop(); ctx?.close(); };
+    return () => { osc?.stop(); chimeOsc?.stop(); ctx?.close(); };
   }, []);
 
   useEffect(() => {
@@ -175,6 +250,51 @@ export default function KitchenPage() {
           )}
         </div>
       </header>
+
+      {/* Requests panel */}
+      {requests.length > 0 && (
+        <div className="px-5 pt-4 pb-0 shrink-0">
+          <div className="rounded-2xl overflow-hidden"
+            style={{ background: "rgba(129,140,248,.06)", border: "1px solid rgba(129,140,248,.25)", boxShadow: "0 0 24px rgba(129,140,248,.15)" }}>
+            <div className="px-4 py-2.5 flex items-center gap-2"
+              style={{ borderBottom: "1px solid rgba(129,140,248,.2)", background: "rgba(129,140,248,.08)" }}>
+              <BellRing className="w-4 h-4 animate-pulse" style={{ color: "#818cf8" }} />
+              <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "#818cf8" }}>
+                {t("Pending Requests")}
+              </span>
+              <span className="ml-auto w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
+                style={{ background: "#818cf8", color: "#000" }}>
+                {requests.length}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 p-3">
+              {requests.map(req => (
+                <div key={req.id}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl"
+                  style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(129,140,248,.2)" }}>
+                  {req.type === "call_waiter"
+                    ? <BellRing className="w-3.5 h-3.5 shrink-0" style={{ color: "#4ade80" }} />
+                    : <Receipt className="w-3.5 h-3.5 shrink-0" style={{ color: "#818cf8" }} />}
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      {t("Table")} {req.tableNumber}
+                    </div>
+                    <div className="text-[10px]" style={{ color: "rgba(255,255,255,.4)" }}>
+                      {req.type === "call_waiter" ? t("Call Waiter") : t("Request Bill")}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => dismissRequest(req.id)}
+                    className="p-1 rounded-lg transition-all hover:scale-110 ms-1"
+                    style={{ background: "rgba(255,255,255,.08)", color: "rgba(255,255,255,.5)" }}>
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Board */}
       <div className="flex-1 overflow-auto p-5">

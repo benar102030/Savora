@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import {
   useGetTable, useListCategories, useListMenuItems,
@@ -13,9 +13,12 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Search, ShoppingCart, Plus, Minus, Clock,
-  Tag, UtensilsCrossed, X, ChevronRight, Sparkles
+  Tag, UtensilsCrossed, X, ChevronRight, Sparkles,
+  BellRing, Receipt
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+
+const COOLDOWN_MS = 120_000;
 
 export default function CustomerMenuPage() {
   const { tableId } = useParams();
@@ -38,6 +41,41 @@ export default function CustomerMenuPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
+  const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
+  const [cooldownTick, setCooldownTick] = useState(0);
+  const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    cooldownRef.current = setInterval(() => setCooldownTick(v => v + 1), 1000);
+    return () => { if (cooldownRef.current) clearInterval(cooldownRef.current); };
+  }, []);
+
+  const getCooldownRemaining = useCallback((type: string) => {
+    const sentAt = cooldowns[type];
+    if (!sentAt) return 0;
+    const remaining = Math.ceil((sentAt + COOLDOWN_MS - Date.now()) / 1000);
+    return remaining > 0 ? remaining : 0;
+  }, [cooldowns, cooldownTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSendRequest = useCallback(async (type: "call_waiter" | "request_bill") => {
+    if (getCooldownRemaining(type) > 0) return;
+    try {
+      const res = await fetch("/api/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: tId, type }),
+      });
+      if (!res.ok) throw new Error("failed");
+      setCooldowns(prev => ({ ...prev, [type]: Date.now() }));
+      toast({
+        title: t("Request sent!"),
+        description: t("Staff will be with you shortly"),
+        duration: 4000,
+      });
+    } catch {
+      toast({ variant: "destructive", title: t("Request failed"), description: t("Please try again") });
+    }
+  }, [tId, getCooldownRemaining, toast, t]);
   const [discountError, setDiscountError] = useState("");
   const [isValidatingDiscount, setIsValidatingDiscount] = useState(false);
   const [checkoutData, setCheckoutData] = useState({
@@ -340,6 +378,55 @@ export default function CustomerMenuPage() {
               })}
             </div>
           )}
+        </div>
+
+        {/* Waiter / Bill request buttons */}
+        <div className={`fixed ${cartCount > 0 ? "bottom-20" : "bottom-4"} left-0 right-0 z-50 px-4 transition-all duration-300`}
+          dir={isRtl ? "rtl" : "ltr"}>
+          <div className="max-w-lg mx-auto flex gap-3">
+            {(["call_waiter", "request_bill"] as const).map(type => {
+              const remaining = getCooldownRemaining(type);
+              const isOnCooldown = remaining > 0;
+              const isBill = type === "request_bill";
+              return (
+                <button
+                  key={type}
+                  onClick={() => handleSendRequest(type)}
+                  disabled={isOnCooldown}
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold text-sm transition-all duration-200 hover:scale-[1.02] active:scale-[.97] disabled:opacity-60 disabled:cursor-not-allowed"
+                  style={{
+                    background: isOnCooldown
+                      ? "rgba(255,255,255,.06)"
+                      : isBill
+                        ? "rgba(129,140,248,.12)"
+                        : "rgba(34,197,94,.12)",
+                    border: isOnCooldown
+                      ? "1px solid rgba(255,255,255,.1)"
+                      : isBill
+                        ? "1px solid rgba(129,140,248,.3)"
+                        : "1px solid rgba(34,197,94,.3)",
+                    color: isOnCooldown
+                      ? "rgba(255,255,255,.3)"
+                      : isBill
+                        ? "#818cf8"
+                        : "#4ade80",
+                    backdropFilter: "blur(12px)",
+                    boxShadow: isOnCooldown ? "none" : `0 4px 16px ${isBill ? "rgba(129,140,248,.2)" : "rgba(34,197,94,.2)"}`,
+                  }}>
+                  {isBill
+                    ? <Receipt className="w-4 h-4 shrink-0" />
+                    : <BellRing className="w-4 h-4 shrink-0" />}
+                  <span className="truncate">
+                    {isOnCooldown
+                      ? `${t("Please wait")} ${remaining}s`
+                      : isBill
+                        ? t("Request Bill")
+                        : t("Call Waiter")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Floating cart bar */}

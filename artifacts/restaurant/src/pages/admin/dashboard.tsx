@@ -2,9 +2,19 @@ import { AdminLayout } from "@/components/layout/admin-layout";
 import { useGetDashboard } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatIQD } from "@/lib/format";
-import { Receipt, Coins, Utensils, Table as TableIcon, TrendingUp, ArrowUpRight } from "lucide-react";
+import { Receipt, Coins, Utensils, Table as TableIcon, TrendingUp, ArrowUpRight, BellRing, X } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useAuth } from "@/hooks/use-auth";
+import { useState, useEffect, useCallback } from "react";
+
+interface TableRequest {
+  id: number;
+  tableId: number;
+  tableNumber: number;
+  type: "call_waiter" | "request_bill";
+  status: "pending" | "done";
+  createdAt: string;
+}
 
 const statCards = (t: (k: string) => string, data: {
   todayRevenue: number; todayOrders: number; activeOrders: number;
@@ -57,7 +67,37 @@ const statCards = (t: (k: string) => string, data: {
 export default function DashboardPage() {
   const { data: dashboard, isLoading } = useGetDashboard();
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const [requests, setRequests] = useState<TableRequest[]>([]);
+
+  const fetchRequests = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch("/api/requests?status=pending", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      setRequests(await res.json());
+    } catch { /* silent */ }
+  }, [token]);
+
+  const dismissRequest = useCallback(async (id: number) => {
+    if (!token) return;
+    try {
+      await fetch(`/api/requests/${id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "done" }),
+      });
+      setRequests(prev => prev.filter(r => r.id !== id));
+    } catch { /* silent */ }
+  }, [token]);
+
+  useEffect(() => {
+    fetchRequests();
+    const iv = setInterval(fetchRequests, 10000);
+    return () => clearInterval(iv);
+  }, [fetchRequests]);
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -81,6 +121,46 @@ export default function DashboardPage() {
             <div className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{dateStr}</div>
           </div>
         </div>
+
+        {/* Pending requests banner */}
+        {requests.length > 0 && (
+          <div className="rounded-2xl overflow-hidden"
+            style={{ background: "rgba(129,140,248,.06)", border: "1px solid rgba(129,140,248,.25)", boxShadow: "0 0 24px rgba(129,140,248,.12)" }}>
+            <div className="px-4 py-2.5 flex items-center gap-2"
+              style={{ borderBottom: "1px solid rgba(129,140,248,.15)", background: "rgba(129,140,248,.08)" }}>
+              <BellRing className="w-4 h-4 animate-pulse" style={{ color: "#818cf8" }} />
+              <span className="text-sm font-bold" style={{ color: "#818cf8" }}>{t("Pending Requests")}</span>
+              <span className="ms-auto w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                style={{ background: "#818cf8", color: "#000" }}>
+                {requests.length}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 p-3">
+              {requests.map(req => (
+                <div key={req.id} className="flex items-center gap-2 px-3 py-2 rounded-xl"
+                  style={{ background: "hsl(var(--muted))", border: "1px solid rgba(129,140,248,.2)" }}>
+                  {req.type === "call_waiter"
+                    ? <BellRing className="w-3.5 h-3.5" style={{ color: "#4ade80" }} />
+                    : <Receipt className="w-3.5 h-3.5" style={{ color: "#818cf8" }} />}
+                  <div>
+                    <div className="text-xs font-bold" style={{ color: "hsl(var(--foreground))" }}>
+                      {t("Table")} {req.tableNumber}
+                    </div>
+                    <div className="text-[10px]" style={{ color: "hsl(var(--muted-foreground))" }}>
+                      {req.type === "call_waiter" ? t("Call Waiter") : t("Request Bill")}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => dismissRequest(req.id)}
+                    className="p-1 rounded-lg transition-all hover:scale-110 ms-1"
+                    style={{ color: "hsl(var(--muted-foreground))" }}>
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Stat cards */}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

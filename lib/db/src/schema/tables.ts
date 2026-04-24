@@ -80,3 +80,14 @@ export const discountCodesTable = pgTable("discount_codes", {
 export const insertDiscountSchema = createInsertSchema(discountCodesTable).omit({ id: true, usedCount: true, createdAt: true });
 export type InsertDiscount = z.infer<typeof insertDiscountSchema>;
 export type DiscountCode = typeof discountCodesTable.$inferSelect;
+
+export const tableRequestsTable = pgTable("table_requests", {
+  id: serial("id").primaryKey(),
+  tableId: integer("table_id").notNull().references(() => restaurantTablesTable.id),
+  tableNumber: integer("table_number").notNull(),
+  type: text("type").notNull().$type<"call_waiter" | "request_bill">(),
+  status: text("status").notNull().default("pending").$type<"pending" | "done">(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type TableRequest = typeof tableRequestsTable.$inferSelect;
