@@ -65,6 +65,19 @@ export default function CustomerMenuPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tableId: tId, type }),
       });
+      if (res.status === 429) {
+        const body = await res.json().catch(() => ({})) as { retryAfterSeconds?: number };
+        const secs = body.retryAfterSeconds ?? 120;
+        const mins = Math.ceil(secs / 60);
+        setCooldowns(prev => ({ ...prev, [type]: Date.now() - (120000 - secs * 1000) }));
+        toast({
+          variant: "destructive",
+          title: t("Already sent"),
+          description: `${t("Please wait")} ${mins} ${t("min")}`,
+          duration: 4000,
+        });
+        return;
+      }
       if (!res.ok) throw new Error("failed");
       setCooldowns(prev => ({ ...prev, [type]: Date.now() }));
       toast({

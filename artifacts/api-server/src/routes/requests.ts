@@ -1,10 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { tableRequestsTable, restaurantTablesTable } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, gte } from "drizzle-orm";
 
 const router: IRouter = Router();
 const publicRouter: IRouter = Router();
+
+const COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes
 
 publicRouter.post("/requests", async (req, res) => {
   try {
@@ -25,6 +27,31 @@ publicRouter.post("/requests", async (req, res) => {
 
     if (!table) {
       res.status(404).json({ error: "Table not found" });
+      return;
+    }
+
+    // Server-side cooldown: reject if same tableId+type was sent within 2 minutes
+    const cooldownSince = new Date(Date.now() - COOLDOWN_MS);
+    const [recent] = await db
+      .select({ id: tableRequestsTable.id, createdAt: tableRequestsTable.createdAt })
+      .from(tableRequestsTable)
+      .where(
+        and(
+          eq(tableRequestsTable.tableId, table.id),
+          eq(tableRequestsTable.type, type),
+          gte(tableRequestsTable.createdAt, cooldownSince)
+        )
+      )
+      .orderBy(desc(tableRequestsTable.createdAt))
+      .limit(1);
+
+    if (recent) {
+      const retryAfterMs = COOLDOWN_MS - (Date.now() - new Date(recent.createdAt).getTime());
+      const retryAfterSec = Math.ceil(retryAfterMs / 1000);
+      res.status(429).json({
+        error: "Too many requests",
+        retryAfterSeconds: retryAfterSec,
+      });
       return;
     }
 

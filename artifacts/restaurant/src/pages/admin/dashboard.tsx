@@ -5,7 +5,8 @@ import { formatIQD } from "@/lib/format";
 import { Receipt, Coins, Utensils, Table as TableIcon, TrendingUp, ArrowUpRight, BellRing, X } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useAuth } from "@/hooks/use-auth";
-import { useState, useEffect, useCallback } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 interface TableRequest {
   id: number;
@@ -69,6 +70,36 @@ export default function DashboardPage() {
   const { t } = useLanguage();
   const { user, token } = useAuth();
   const [requests, setRequests] = useState<TableRequest[]>([]);
+  const [prevRequestIds, setPrevRequestIds] = useState<Set<number>>(new Set());
+  const playChimeRef = useRef<(() => void) | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    let chimeOsc: OscillatorNode | null = null;
+    let ctx: AudioContext | null = null;
+    try {
+      const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      chimeOsc = ctx.createOscillator();
+      chimeOsc.type = "sine";
+      chimeOsc.frequency.setValueAtTime(1200, ctx.currentTime);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      chimeOsc.connect(g);
+      g.connect(ctx.destination);
+      chimeOsc.start();
+      playChimeRef.current = () => {
+        if (!ctx) return;
+        g.gain.cancelScheduledValues(ctx.currentTime);
+        g.gain.setValueAtTime(0.8, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        chimeOsc!.frequency.setValueAtTime(1200, ctx.currentTime);
+        chimeOsc!.frequency.setValueAtTime(1400, ctx.currentTime + 0.15);
+      };
+    } catch { /* silent */ }
+    return () => { chimeOsc?.stop(); ctx?.close(); };
+  }, []);
 
   const fetchRequests = useCallback(async () => {
     if (!token) return;
@@ -77,9 +108,24 @@ export default function DashboardPage() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) return;
-      setRequests(await res.json());
+      const data: TableRequest[] = await res.json();
+      setRequests(data);
+      setPrevRequestIds(prev => {
+        const newIds = new Set(data.map(r => r.id));
+        if (prev.size > 0 && [...newIds].some(id => !prev.has(id))) {
+          playChimeRef.current?.();
+          const newest = data.find(r => !prev.has(r.id));
+          if (newest) {
+            toast({
+              title: `🔔 ${newest.type === "call_waiter" ? t("Call Waiter Request") : t("Bill Request")}`,
+              description: `${t("Table")} ${newest.tableNumber}`,
+            });
+          }
+        }
+        return newIds;
+      });
     } catch { /* silent */ }
-  }, [token]);
+  }, [token, toast, t]);
 
   const dismissRequest = useCallback(async (id: number) => {
     if (!token) return;
