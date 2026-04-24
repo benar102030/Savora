@@ -5,7 +5,7 @@ import { CustomerLayout } from "@/components/layout/customer-layout";
 import { formatIQD } from "@/lib/format";
 import {
   CheckCircle2, Clock, ChefHat, Package, UtensilsCrossed,
-  ArrowLeft, RefreshCw, Sparkles
+  ArrowLeft, RefreshCw, Sparkles, type LucideIcon
 } from "lucide-react";
 
 type OrderStatus = "new" | "preparing" | "ready" | "delivered" | "cancelled";
@@ -36,7 +36,7 @@ interface TrackingOrder {
 const STATUS_STEPS: OrderStatus[] = ["new", "preparing", "ready", "delivered"];
 
 const STATUS_META: Record<OrderStatus, {
-  icon: React.FC<{ className?: string }>;
+  icon: LucideIcon;
   colorVar: string;
   bgVar: string;
 }> = {
