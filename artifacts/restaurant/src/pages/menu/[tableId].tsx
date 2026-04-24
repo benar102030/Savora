@@ -1,28 +1,33 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams } from "wouter";
-import { useGetTable, useListCategories, useListMenuItems, useCreateOrder, CreateOrderBodyPaymentMethod } from "@workspace/api-client-react";
+import {
+  useGetTable, useListCategories, useListMenuItems,
+  useCreateOrder, CreateOrderBodyPaymentMethod
+} from "@workspace/api-client-react";
 import { CustomerLayout } from "@/components/layout/customer-layout";
 import { useLanguage } from "@/hooks/use-language";
 import { useCart } from "@/hooks/use-cart";
 import { formatIQD } from "@/lib/format";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Search, ShoppingBag, Plus, Minus, Clock, CheckCircle2, Tag, UtensilsCrossed } from "lucide-react";
+import {
+  Search, ShoppingCart, Plus, Minus, Clock, CheckCircle2,
+  Tag, UtensilsCrossed, X, ChevronRight, Sparkles
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export default function CustomerMenuPage() {
   const { tableId } = useParams();
   const tId = parseInt(tableId || "1");
   const { toast } = useToast();
   const { t, getLocalName, getLocalDescription, isRtl } = useLanguage();
-  const { items, addItem, updateQuantity, subtotal, total, discountAmount, setDiscountAmount, setDiscountCode, discountCode, clearCart } = useCart();
+  const {
+    items, addItem, updateQuantity, subtotal, total,
+    discountAmount, setDiscountAmount, setDiscountCode,
+    discountCode, clearCart,
+  } = useCart();
 
   const { data: table, isLoading: isTableLoading } = useGetTable(tId);
   const { data: categories, isLoading: isCategoriesLoading } = useListCategories();
@@ -31,19 +36,13 @@ export default function CustomerMenuPage() {
 
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [isSuccessOpen, setIsSuccessOpen] = useState(false);
   const [successData, setSuccessData] = useState<{ id: number; estimatedTime?: number } | null>(null);
   const [discountInput, setDiscountInput] = useState("");
   const [discountError, setDiscountError] = useState("");
   const [isValidatingDiscount, setIsValidatingDiscount] = useState(false);
-
-  const [checkoutData, setCheckoutData] = useState<{
-    customerName: string;
-    customerPhone: string;
-    notes: string;
-    paymentMethod: CreateOrderBodyPaymentMethod;
-  }>({
+  const [checkoutData, setCheckoutData] = useState({
     customerName: "",
     customerPhone: "",
     notes: "",
@@ -51,9 +50,7 @@ export default function CustomerMenuPage() {
   });
 
   useEffect(() => {
-    if (categories?.length && !activeCategory) {
-      setActiveCategory(categories[0].id);
-    }
+    if (categories?.length && !activeCategory) setActiveCategory(categories[0].id);
   }, [categories, activeCategory]);
 
   const filteredItems = useMemo(() => {
@@ -72,6 +69,8 @@ export default function CustomerMenuPage() {
     return list;
   }, [menuItems, activeCategory, searchQuery]);
 
+  const cartCount = items.reduce((s, i) => s + i.quantity, 0);
+
   const handleApplyDiscount = async () => {
     if (!discountInput) return;
     setIsValidatingDiscount(true);
@@ -84,19 +83,14 @@ export default function CustomerMenuPage() {
         setDiscountCode(undefined);
       } else {
         const data = await res.json();
-        let amount = 0;
-        if (data.type === "percentage") {
-          amount = Math.round(subtotal * data.value / 100);
-        } else {
-          amount = data.value;
-        }
+        const amount = data.type === "percentage" ? Math.round(subtotal * data.value / 100) : data.value;
         setDiscountAmount(amount);
         setDiscountCode(discountInput.toUpperCase());
         setDiscountError("");
-        toast({ title: t("Discount applied!") || "Discount applied!", description: `${t("Saved") || "Saved"} ${formatIQD(amount)}` });
+        toast({ title: t("Discount applied!"), description: `${t("Saved")} ${formatIQD(amount)}` });
       }
     } catch {
-      setDiscountError(t("Failed to validate code") || "Failed to validate code");
+      setDiscountError(t("Failed to validate code"));
     } finally {
       setIsValidatingDiscount(false);
     }
@@ -111,241 +105,481 @@ export default function CustomerMenuPage() {
         customerPhone: checkoutData.customerPhone || undefined,
         notes: checkoutData.notes || undefined,
         paymentMethod: checkoutData.paymentMethod,
-        discountCode: discountCode,
-        items: items.map(i => ({
-          menuItemId: i.menuItem.id,
-          quantity: i.quantity,
-          notes: i.notes
-        }))
+        discountCode,
+        items: items.map(i => ({ menuItemId: i.menuItem.id, quantity: i.quantity, notes: i.notes }))
       }
     }, {
       onSuccess: (data) => {
         setSuccessData(data as { id: number; estimatedTime?: number });
         clearCart();
-        setIsCheckoutOpen(false);
+        setCartOpen(false);
         setIsSuccessOpen(true);
       },
       onError: () => {
-        toast({ variant: "destructive", title: t("Order failed") || "Order failed", description: t("Please try again") || "Please try again" });
+        toast({ variant: "destructive", title: t("Order failed"), description: t("Please try again") });
       }
     });
   };
 
   if (isTableLoading || !table) return (
-    <div className="flex h-screen items-center justify-center">
-      <Skeleton className="h-32 w-32 rounded-full" />
+    <div className="min-h-screen flex items-center justify-center" style={{ background: "#06090f" }}>
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-16 h-16 rounded-2xl animate-pulse"
+          style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)" }} />
+        <div className="w-32 h-2 rounded-full animate-pulse" style={{ background: "rgba(255,255,255,.1)" }} />
+      </div>
     </div>
   );
+
   if (!table.isActive) return (
-    <div className="flex h-screen items-center justify-center flex-col gap-4 text-center p-6">
-      <UtensilsCrossed className="h-16 w-16 text-muted-foreground" />
-      <h1 className="text-2xl font-bold">{t("Table Unavailable") || "Table Unavailable"}</h1>
-      <p>{t("Please contact staff") || "Please contact staff for assistance."}</p>
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 text-center p-6"
+      style={{ background: "linear-gradient(160deg, #06090f 0%, #0a0f1e 100%)" }}>
+      <div className="w-20 h-20 rounded-3xl flex items-center justify-center"
+        style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}>
+        <UtensilsCrossed className="w-10 h-10 text-white opacity-30" />
+      </div>
+      <div>
+        <h1 className="text-2xl font-bold text-white mb-2">{t("Table Unavailable")}</h1>
+        <p style={{ color: "rgba(255,255,255,.4)" }}>{t("Please contact staff")}</p>
+      </div>
     </div>
   );
 
   return (
     <CustomerLayout>
-      <div className="py-6" dir={isRtl ? "rtl" : "ltr"}>
-        <div className="flex items-center justify-between mb-8 px-2">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">QR Menu</h1>
-            <p className="text-muted-foreground mt-1">{t("Table") || "Table"} {table.tableNumber} {table.name && `• ${table.name}`}</p>
-          </div>
-        </div>
+      <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen" style={{ background: "hsl(var(--background))" }}>
 
-        <div className="sticky top-[56px] z-40 bg-background/95 backdrop-blur py-3 mb-6 px-2">
+        {/* Sticky top bar */}
+        <div className="sticky top-0 z-40 px-4 pt-4 pb-3"
+          style={{ background: "hsl(var(--background) / 0.97)", backdropFilter: "blur(16px)", borderBottom: "1px solid hsl(var(--border))" }}>
+
+          {/* Table info */}
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center"
+                style={{ background: "rgba(245,158,11,.15)", border: "1px solid rgba(245,158,11,.25)" }}>
+                <UtensilsCrossed className="w-4 h-4" style={{ color: "#f59e0b" }} />
+              </div>
+              <div>
+                <div className="text-xs font-bold" style={{ color: "hsl(var(--foreground))" }}>
+                  {t("Table")} {table.tableNumber}{table.name && ` · ${table.name}`}
+                </div>
+                <div className="text-[10px] flex items-center gap-1" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  <Sparkles className="w-2.5 h-2.5" style={{ color: "#f59e0b" }} />
+                  QR مطعم
+                </div>
+              </div>
+            </div>
+
+            {/* Cart button (top) */}
+            {cartCount > 0 && (
+              <button onClick={() => setCartOpen(true)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold text-sm transition-all duration-200"
+                style={{ background: "rgba(245,158,11,.15)", border: "1px solid rgba(245,158,11,.3)", color: "#f59e0b" }}>
+                <ShoppingCart className="w-4 h-4" />
+                <span>{cartCount}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Search */}
           <div className="relative">
-            <Search className={`absolute ${isRtl ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground`} />
-            <Input
-              placeholder={t("Search menu...")}
+            <Search className={`absolute ${isRtl ? "right-3" : "left-3"} top-1/2 -translate-y-1/2 w-4 h-4`}
+              style={{ color: "hsl(var(--muted-foreground))" }} />
+            <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className={`${isRtl ? 'pr-9' : 'pl-9'} bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary`}
+              placeholder={t("Search menu...")}
+              className="w-full rounded-2xl py-2.5 text-sm outline-none transition-all duration-200"
+              style={{
+                paddingInlineStart: "2.5rem",
+                paddingInlineEnd: "1rem",
+                background: "hsl(var(--muted))",
+                border: "1px solid hsl(var(--border))",
+                color: "hsl(var(--foreground))",
+              }}
+              onFocus={e => { e.currentTarget.style.borderColor = "rgba(245,158,11,.4)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(245,158,11,.1)"; }}
+              onBlur={e => { e.currentTarget.style.borderColor = "hsl(var(--border))"; e.currentTarget.style.boxShadow = "none"; }}
             />
           </div>
         </div>
 
+        {/* Category pills */}
         {!searchQuery && (
-          <div className="flex overflow-x-auto gap-3 mb-6 px-2 pb-2">
+          <div className="flex gap-2 overflow-x-auto px-4 py-3 pb-0 no-scrollbar">
             {isCategoriesLoading ? (
-              [1,2,3,4].map(i => <Skeleton key={i} className="h-10 w-24 shrink-0 rounded-full" />)
-            ) : categories?.map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium transition-colors border ${
-                  activeCategory === cat.id
-                    ? 'bg-primary text-primary-foreground border-primary shadow-md'
-                    : 'bg-card text-card-foreground border-border hover:bg-muted'
-                }`}
-              >
-                {cat.icon && <span className={isRtl ? "ml-2" : "mr-2"}>{cat.icon}</span>}
-                {getLocalName(cat)}
-              </button>
-            ))}
+              [1,2,3,4].map(i => <Skeleton key={i} className="h-9 w-24 shrink-0 rounded-full" />)
+            ) : categories?.map(cat => {
+              const isActive = activeCategory === cat.id;
+              return (
+                <button key={cat.id} onClick={() => setActiveCategory(cat.id)}
+                  className="shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 whitespace-nowrap"
+                  style={isActive ? {
+                    background: "linear-gradient(135deg, #f59e0b, #d97706)",
+                    color: "#fff",
+                    boxShadow: "0 4px 14px rgba(245,158,11,.35)",
+                    transform: "scale(1.03)",
+                  } : {
+                    background: "hsl(var(--muted))",
+                    border: "1px solid hsl(var(--border))",
+                    color: "hsl(var(--muted-foreground))",
+                  }}>
+                  {cat.icon && <span>{cat.icon}</span>}
+                  {getLocalName(cat)}
+                </button>
+              );
+            })}
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-2">
+        {/* Menu grid */}
+        <div className="p-4 pb-32">
           {isMenuLoading ? (
-            [1,2,3,4].map(i => <Skeleton key={i} className="h-32 w-full rounded-xl" />)
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="rounded-2xl overflow-hidden" style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}>
+                  <Skeleton className="h-44 w-full" />
+                  <div className="p-4 space-y-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : filteredItems.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-muted-foreground">
-              {t("No items found") || "No items found."}
+            <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
+              <UtensilsCrossed className="w-12 h-12 opacity-20" style={{ color: "hsl(var(--muted-foreground))" }} />
+              <p style={{ color: "hsl(var(--muted-foreground))" }}>{t("No items found")}</p>
             </div>
           ) : (
-            filteredItems.map(item => (
-              <Card key={item.id} className="overflow-hidden border-border/50 hover:border-primary/30 transition-colors">
-                <div className="flex h-full">
-                  {item.imageUrl && (
-                    <div className="w-1/3 shrink-0">
-                      <img src={item.imageUrl} alt={getLocalName(item)} className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                  <div className="flex-1 p-4 flex flex-col justify-between">
-                    <div>
-                      <div className={`flex justify-between items-start ${isRtl ? 'flex-row-reverse' : ''}`}>
-                        <h3 className="font-bold text-lg leading-tight">{getLocalName(item)}</h3>
-                        <span className="font-semibold text-primary shrink-0 mx-2">{formatIQD(Number(item.price))}</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredItems.map(item => {
+                const inCart = items.find(i => i.menuItem.id === item.id);
+                return (
+                  <div key={item.id}
+                    className="rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 group"
+                    style={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      boxShadow: inCart ? "0 0 0 2px #f59e0b40, 0 4px 20px rgba(245,158,11,.1)" : undefined,
+                    }}>
+
+                    {/* Image */}
+                    {item.imageUrl ? (
+                      <div className="relative h-44 overflow-hidden">
+                        <img src={item.imageUrl} alt={getLocalName(item)}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <div className="absolute inset-0"
+                          style={{ background: "linear-gradient(to top, rgba(0,0,0,.5) 0%, transparent 60%)" }} />
+                        <div className="absolute bottom-3 start-3 font-bold text-lg text-white drop-shadow">
+                          {getLocalName(item)}
+                        </div>
+                        <div className="absolute bottom-3 end-3 font-bold text-sm px-2 py-1 rounded-xl"
+                          style={{ background: "rgba(245,158,11,.9)", color: "#fff", backdropFilter: "blur(8px)" }}>
+                          {formatIQD(Number(item.price))}
+                        </div>
                       </div>
-                      <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{getLocalDescription(item)}</p>
-                    </div>
-                    <div className={`flex items-center justify-between mt-4 ${isRtl ? 'flex-row-reverse' : ''}`}>
-                      <div className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {item.preparationTime} {t("min") || "min"}
+                    ) : (
+                      <div className="h-16 flex items-center px-4"
+                        style={{ background: "linear-gradient(135deg, hsl(var(--muted)) 0%, hsl(var(--accent)) 100%)" }}>
+                        <span className="text-3xl">🍽️</span>
                       </div>
-                      <Button size="sm" onClick={() => {
-                        addItem(item);
-                        toast({ title: t("Added to cart") || "Added to cart", description: getLocalName(item), duration: 2000 });
-                      }}>
-                        <Plus className="h-4 w-4" /> {t("Add") || "Add"}
-                      </Button>
+                    )}
+
+                    {/* Content */}
+                    <div className="p-4">
+                      {!item.imageUrl && (
+                        <div className="flex justify-between items-start mb-2">
+                          <h3 className="font-bold text-base" style={{ color: "hsl(var(--foreground))" }}>{getLocalName(item)}</h3>
+                          <span className="font-bold text-sm shrink-0 ms-2" style={{ color: "#f59e0b" }}>{formatIQD(Number(item.price))}</span>
+                        </div>
+                      )}
+                      {getLocalDescription(item) && (
+                        <p className="text-sm line-clamp-2 mb-3" style={{ color: "hsl(var(--muted-foreground))" }}>
+                          {getLocalDescription(item)}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between mt-3">
+                        <div className="flex items-center gap-1 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+                          <Clock className="w-3.5 h-3.5" />
+                          {item.preparationTime} {t("min")}
+                        </div>
+
+                        {inCart ? (
+                          <div className="flex items-center gap-2 rounded-2xl overflow-hidden"
+                            style={{ background: "rgba(245,158,11,.1)", border: "1px solid rgba(245,158,11,.3)" }}>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity - 1)}
+                              className="p-2 transition-colors hover:bg-amber-500/20" style={{ color: "#f59e0b" }}>
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="font-bold text-sm min-w-[1.5rem] text-center" style={{ color: "#f59e0b" }}>
+                              {inCart.quantity}
+                            </span>
+                            <button onClick={() => updateQuantity(item.id, inCart.quantity + 1)}
+                              className="p-2 transition-colors hover:bg-amber-500/20" style={{ color: "#f59e0b" }}>
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => { addItem(item); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-2xl text-sm font-semibold transition-all duration-200 hover:shadow-lg hover:scale-105 active:scale-95"
+                            style={{
+                              background: "linear-gradient(135deg, #f59e0b, #d97706)",
+                              color: "#fff",
+                              boxShadow: "0 4px 12px rgba(245,158,11,.3)",
+                            }}>
+                            <Plus className="w-3.5 h-3.5" />
+                            {t("Add")}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
-            ))
+                );
+              })}
+            </div>
           )}
         </div>
-      </div>
 
-      {items.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/90 backdrop-blur-md border-t border-border shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] z-50" dir={isRtl ? "rtl" : "ltr"}>
-          <div className="container max-w-4xl mx-auto flex items-center justify-between">
-            <div className={`flex items-center gap-4 ${isRtl ? 'flex-row-reverse' : ''}`}>
-              <div className="bg-primary text-primary-foreground h-12 w-12 rounded-full flex items-center justify-center font-bold text-lg relative shadow-md">
-                <ShoppingBag className="h-5 w-5" />
-                <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground h-5 w-5 text-xs rounded-full flex items-center justify-center">
-                  {items.reduce((s, i) => s + i.quantity, 0)}
-                </span>
+        {/* Floating cart bar */}
+        {cartCount > 0 && (
+          <div className="fixed bottom-0 left-0 right-0 z-50 p-4" dir={isRtl ? "rtl" : "ltr"}>
+            <button onClick={() => setCartOpen(true)}
+              className="w-full max-w-lg mx-auto flex items-center justify-between px-5 py-4 rounded-2xl font-semibold transition-all duration-200 hover:scale-[1.01] active:scale-[.99]"
+              style={{
+                background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                color: "#fff",
+                boxShadow: "0 8px 32px rgba(245,158,11,.45), 0 0 0 1px rgba(245,158,11,.3)",
+              }}>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center font-bold text-sm">
+                  {cartCount}
+                </div>
+                <span>{t("View Order")}</span>
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground font-medium">{t("Total")}</p>
-                <p className="font-bold text-xl">{formatIQD(total)}</p>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-lg">{formatIQD(total)}</span>
+                <ChevronRight className="w-5 h-5" />
+              </div>
+            </button>
+          </div>
+        )}
+
+        {/* Cart / Checkout drawer */}
+        {cartOpen && (
+          <div className="fixed inset-0 z-50 flex" dir={isRtl ? "rtl" : "ltr"}>
+            {/* Backdrop */}
+            <div className="absolute inset-0" style={{ background: "rgba(0,0,0,.6)", backdropFilter: "blur(4px)" }}
+              onClick={() => setCartOpen(false)} />
+
+            {/* Drawer */}
+            <div className={`absolute inset-y-0 ${isRtl ? "left-0" : "right-0"} w-full sm:max-w-md flex flex-col animate-slide-up`}
+              style={{ background: "hsl(var(--background))", borderLeft: isRtl ? undefined : "1px solid hsl(var(--border))", borderRight: isRtl ? "1px solid hsl(var(--border))" : undefined }}>
+
+              {/* Drawer header */}
+              <div className="flex items-center justify-between px-5 py-4 shrink-0"
+                style={{ borderBottom: "1px solid hsl(var(--border))" }}>
+                <div>
+                  <h2 className="text-xl font-bold" style={{ color: "hsl(var(--foreground))" }}>{t("Your Order")}</h2>
+                  <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {table.tableNumber && `${t("Table")} ${table.tableNumber}`}
+                  </p>
+                </div>
+                <button onClick={() => setCartOpen(false)}
+                  className="p-2 rounded-xl transition-colors hover:bg-muted" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer body */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+
+                {/* Items */}
+                <div className="space-y-3">
+                  {items.map(cartItem => (
+                    <div key={cartItem.menuItem.id} className="flex items-center gap-3 p-3 rounded-2xl"
+                      style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))" }}>
+                      <div className="flex flex-col items-center gap-1 shrink-0">
+                        <button onClick={() => updateQuantity(cartItem.menuItem.id, cartItem.quantity + 1)}
+                          className="w-7 h-7 rounded-xl flex items-center justify-center transition-all hover:scale-110"
+                          style={{ background: "rgba(245,158,11,.15)", color: "#f59e0b" }}>
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <span className="font-bold text-sm w-7 text-center" style={{ color: "hsl(var(--foreground))" }}>
+                          {cartItem.quantity}
+                        </span>
+                        <button onClick={() => updateQuantity(cartItem.menuItem.id, cartItem.quantity - 1)}
+                          className="w-7 h-7 rounded-xl flex items-center justify-center transition-all hover:scale-110"
+                          style={{ background: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))" }}>
+                          <Minus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-sm truncate" style={{ color: "hsl(var(--foreground))" }}>
+                          {getLocalName(cartItem.menuItem)}
+                        </div>
+                      </div>
+                      <div className="font-bold text-sm shrink-0" style={{ color: "#f59e0b" }}>
+                        {formatIQD(Number(cartItem.menuItem.price) * cartItem.quantity)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Discount */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {t("Discount code")}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      value={discountInput}
+                      onChange={e => setDiscountInput(e.target.value)}
+                      placeholder={t("Discount code")}
+                      className="flex-1 px-4 py-2.5 rounded-xl text-sm outline-none transition-all"
+                      style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}
+                    />
+                    <button onClick={handleApplyDiscount} disabled={isValidatingDiscount}
+                      className="px-4 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-1.5"
+                      style={{ background: "rgba(245,158,11,.1)", border: "1px solid rgba(245,158,11,.25)", color: "#f59e0b" }}>
+                      <Tag className="w-3.5 h-3.5" /> {t("Apply")}
+                    </button>
+                  </div>
+                  {discountError && <p className="text-xs" style={{ color: "#f87171" }}>{discountError}</p>}
+                </div>
+
+                {/* Customer info */}
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {t("Customer Info")}
+                  </label>
+                  {[
+                    { key: "customerName", label: `${t("Name")} (${t("Optional")})`, type: "text", placeholder: "" },
+                    { key: "customerPhone", label: t("Phone Number"), type: "tel", placeholder: "+964" },
+                    { key: "notes", label: t("Special Notes"), type: "text", placeholder: t("Notes placeholder") || "e.g., No onions" },
+                  ].map(f => (
+                    <div key={f.key} className="space-y-1.5">
+                      <label className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>{f.label}</label>
+                      <input
+                        type={f.type}
+                        value={checkoutData[f.key as keyof typeof checkoutData]}
+                        onChange={e => setCheckoutData({ ...checkoutData, [f.key]: e.target.value })}
+                        placeholder={f.placeholder}
+                        className="w-full px-4 py-2.5 rounded-xl text-sm outline-none transition-all"
+                        style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Payment method */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {t("Payment Method")}
+                  </label>
+                  <RadioGroup value={checkoutData.paymentMethod}
+                    onValueChange={v => setCheckoutData({ ...checkoutData, paymentMethod: v as CreateOrderBodyPaymentMethod })}>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { value: CreateOrderBodyPaymentMethod.cash, label: `💵 ${t("Cash")}` },
+                        { value: CreateOrderBodyPaymentMethod.online, label: `💳 ${t("Online Payment")}` },
+                      ].map(opt => {
+                        const isSelected = checkoutData.paymentMethod === opt.value;
+                        return (
+                          <label key={opt.value}
+                            className="flex items-center gap-2.5 p-3 rounded-2xl cursor-pointer transition-all duration-200"
+                            style={isSelected ? {
+                              background: "rgba(245,158,11,.1)",
+                              border: "2px solid rgba(245,158,11,.4)",
+                            } : {
+                              background: "hsl(var(--muted))",
+                              border: "2px solid hsl(var(--border))",
+                            }}>
+                            <RadioGroupItem value={opt.value} className="hidden" />
+                            <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0"
+                              style={{ borderColor: isSelected ? "#f59e0b" : "hsl(var(--border))" }}>
+                              {isSelected && <div className="w-2 h-2 rounded-full" style={{ background: "#f59e0b" }} />}
+                            </div>
+                            <span className="text-sm font-medium" style={{ color: isSelected ? "#f59e0b" : "hsl(var(--foreground))" }}>
+                              {opt.label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </RadioGroup>
+                </div>
+              </div>
+
+              {/* Drawer footer */}
+              <div className="px-5 py-4 shrink-0 space-y-3" style={{ borderTop: "1px solid hsl(var(--border))" }}>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    <span>{t("Subtotal")}</span>
+                    <span>{formatIQD(subtotal)}</span>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-sm" style={{ color: "#4ade80" }}>
+                      <span>{t("Discount")}</span>
+                      <span>−{formatIQD(discountAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-bold text-lg pt-2" style={{ borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}>
+                    <span>{t("Total")}</span>
+                    <span style={{ color: "#f59e0b" }}>{formatIQD(total)}</span>
+                  </div>
+                </div>
+                <button
+                  onClick={handleSubmitOrder}
+                  disabled={createOrder.isPending || !checkoutData.customerPhone}
+                  className="w-full py-4 rounded-2xl font-bold text-base transition-all duration-200 disabled:opacity-50"
+                  style={{
+                    background: "linear-gradient(135deg, #f59e0b, #d97706)",
+                    color: "#fff",
+                    boxShadow: "0 8px 24px rgba(245,158,11,.3)",
+                  }}>
+                  {createOrder.isPending ? t("Processing...") : t("Place Order")}
+                </button>
               </div>
             </div>
-
-            <Sheet open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
-              <SheetTrigger asChild>
-                <Button size="lg" className="px-8 shadow-lg shadow-primary/25 rounded-full">{t("Checkout")}</Button>
-              </SheetTrigger>
-              <SheetContent side={isRtl ? "left" : "right"} className="w-full sm:max-w-md flex flex-col h-full bg-background p-0" dir={isRtl ? "rtl" : "ltr"}>
-                <div className="p-6 border-b shrink-0 bg-muted/20">
-                  <SheetTitle className="text-2xl font-bold">{t("Your Order")}</SheetTitle>
-                </div>
-
-                <div className="flex-1 overflow-y-auto p-6">
-                  <div className="space-y-6">
-                    <div>
-                      <h3 className="font-semibold mb-4 text-muted-foreground uppercase text-xs tracking-wider">{t("Items") || "Items"}</h3>
-                      <div className="space-y-4">
-                        {items.map(item => (
-                          <div key={item.menuItem.id} className="flex gap-4">
-                            <div className="flex flex-col items-center justify-between bg-muted rounded-md p-1">
-                              <button onClick={() => updateQuantity(item.menuItem.id, item.quantity + 1)} className="p-1 hover:bg-background rounded"><Plus className="h-3 w-3" /></button>
-                              <span className="font-bold text-sm">{item.quantity}</span>
-                              <button onClick={() => updateQuantity(item.menuItem.id, item.quantity - 1)} className="p-1 hover:bg-background rounded"><Minus className="h-3 w-3" /></button>
-                            </div>
-                            <div className="flex-1">
-                              <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}>
-                                <p className="font-medium">{getLocalName(item.menuItem)}</p>
-                                <p className="font-semibold">{formatIQD(Number(item.menuItem.price) * item.quantity)}</p>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="border-t pt-6 space-y-4">
-                      <div className="flex gap-2">
-                        <Input placeholder={t("Discount code") || "Discount code"} value={discountInput} onChange={e => setDiscountInput(e.target.value)} className="bg-muted/50" />
-                        <Button variant="outline" onClick={handleApplyDiscount} disabled={isValidatingDiscount}><Tag className="h-4 w-4 mr-2" /> {t("Apply") || "Apply"}</Button>
-                      </div>
-                      {discountError && <p className="text-xs text-destructive">{discountError}</p>}
-                    </div>
-
-                    <div className="border-t pt-6 space-y-4">
-                      <div className="space-y-2">
-                        <Label>{t("Name") || "Name"} ({t("Optional") || "Optional"})</Label>
-                        <Input value={checkoutData.customerName} onChange={e => setCheckoutData({...checkoutData, customerName: e.target.value})} className="bg-muted/50" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>{t("Phone Number") || "Phone Number"}</Label>
-                        <Input value={checkoutData.customerPhone} onChange={e => setCheckoutData({...checkoutData, customerPhone: e.target.value})} type="tel" className="bg-muted/50" placeholder="+964" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>{t("Special Notes") || "Special Notes"}</Label>
-                        <Textarea value={checkoutData.notes} onChange={e => setCheckoutData({...checkoutData, notes: e.target.value})} className="bg-muted/50" placeholder={t("Notes placeholder") || "e.g., No onions"} />
-                      </div>
-                      <div className="space-y-3 pt-2">
-                        <Label>{t("Payment Method") || "Payment Method"}</Label>
-                        <RadioGroup value={checkoutData.paymentMethod} onValueChange={(v) => setCheckoutData({...checkoutData, paymentMethod: v as CreateOrderBodyPaymentMethod})}>
-                          <div className="flex items-center space-x-2 bg-card border rounded-lg p-3 cursor-pointer hover:border-primary">
-                            <RadioGroupItem value={CreateOrderBodyPaymentMethod.cash} id="cash" />
-                            <Label htmlFor="cash" className="cursor-pointer font-medium ml-2">{t("Cash")}</Label>
-                          </div>
-                          <div className="flex items-center space-x-2 bg-card border rounded-lg p-3 cursor-pointer hover:border-primary">
-                            <RadioGroupItem value={CreateOrderBodyPaymentMethod.online} id="online" />
-                            <Label htmlFor="online" className="cursor-pointer font-medium ml-2">{t("Online Payment")}</Label>
-                          </div>
-                        </RadioGroup>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-6 bg-muted/20 border-t shrink-0">
-                  <div className="space-y-2 mb-4 text-sm">
-                    <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatIQD(subtotal)}</span></div>
-                    {discountAmount > 0 && <div className={`flex justify-between text-green-600 ${isRtl ? 'flex-row-reverse' : ''}`}><span>{t("Discount")}</span><span>-{formatIQD(discountAmount)}</span></div>}
-                    <div className={`flex justify-between font-bold text-lg pt-2 border-t mt-2 ${isRtl ? 'flex-row-reverse' : ''}`}><span>{t("Total")}</span><span>{formatIQD(total)}</span></div>
-                  </div>
-                  <Button className="w-full" size="lg" onClick={handleSubmitOrder} disabled={createOrder.isPending || !checkoutData.customerPhone}>
-                    {createOrder.isPending ? (t("Processing...") || "Processing...") : t("Place Order")}
-                  </Button>
-                </div>
-              </SheetContent>
-            </Sheet>
           </div>
-        </div>
-      )}
+        )}
 
-      <Dialog open={isSuccessOpen} onOpenChange={setIsSuccessOpen}>
-        <DialogContent className="sm:max-w-md text-center p-8" dir={isRtl ? "rtl" : "ltr"}>
-          <div className="mx-auto w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
-          <DialogTitle className="text-2xl mb-2 text-center">{t("Order Confirmed!")}</DialogTitle>
-          <p className="text-muted-foreground mb-6">{t("Your order has been sent to the kitchen.") || "Your order has been sent to the kitchen."}</p>
-          <div className="bg-muted p-4 rounded-lg mb-6 text-sm text-left mx-auto max-w-xs w-full">
-            <div className={`flex justify-between mb-1 ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Order Number") || "Order Number"}:</span> <span className="font-bold">#{successData?.id}</span></div>
-            <div className={`flex justify-between ${isRtl ? 'flex-row-reverse' : ''}`}><span className="text-muted-foreground">{t("Estimated Time") || "Estimated Time"}:</span> <span className="font-bold">~{successData?.estimatedTime || 15} {t("min") || "min"}</span></div>
-          </div>
-          <Button className="w-full" onClick={() => setIsSuccessOpen(false)}>{t("Back to Menu")}</Button>
-        </DialogContent>
-      </Dialog>
+        {/* Success dialog */}
+        <Dialog open={isSuccessOpen} onOpenChange={setIsSuccessOpen}>
+          <DialogContent className="sm:max-w-sm text-center p-8 rounded-3xl" dir={isRtl ? "rtl" : "ltr"}>
+            <div className="mx-auto w-20 h-20 rounded-3xl flex items-center justify-center mb-5"
+              style={{ background: "rgba(34,197,94,.1)", border: "1px solid rgba(34,197,94,.25)" }}>
+              <CheckCircle2 className="w-10 h-10" style={{ color: "#22c55e" }} />
+            </div>
+            <DialogTitle className="text-2xl font-bold mb-2" style={{ color: "hsl(var(--foreground))" }}>
+              {t("Order Confirmed!")}
+            </DialogTitle>
+            <p className="text-sm mb-6" style={{ color: "hsl(var(--muted-foreground))" }}>
+              {t("Your order has been sent to the kitchen.")}
+            </p>
+            <div className="rounded-2xl p-4 mb-5 space-y-2"
+              style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))" }}>
+              <div className="flex justify-between text-sm">
+                <span style={{ color: "hsl(var(--muted-foreground))" }}>{t("Order Number")}:</span>
+                <span className="font-bold" style={{ color: "hsl(var(--foreground))" }}>#{successData?.id}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span style={{ color: "hsl(var(--muted-foreground))" }}>{t("Estimated Time")}:</span>
+                <span className="font-bold" style={{ color: "#f59e0b" }}>~{successData?.estimatedTime || 15} {t("min")}</span>
+              </div>
+            </div>
+            <button onClick={() => setIsSuccessOpen(false)}
+              className="w-full py-3 rounded-2xl font-bold transition-all"
+              style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff", boxShadow: "0 4px 16px rgba(245,158,11,.3)" }}>
+              {t("Back to Menu")}
+            </button>
+          </DialogContent>
+        </Dialog>
+      </div>
     </CustomerLayout>
   );
 }
