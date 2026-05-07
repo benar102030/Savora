@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { tableRequestsTable, restaurantTablesTable } from "@workspace/db";
 import { eq, and, desc, gte } from "drizzle-orm";
+import { broadcastRealtime } from "../lib/realtime";
 
 const router: IRouter = Router();
 const publicRouter: IRouter = Router();
@@ -39,6 +40,7 @@ publicRouter.post("/requests", async (req, res) => {
         and(
           eq(tableRequestsTable.tableId, table.id),
           eq(tableRequestsTable.type, type),
+          eq(tableRequestsTable.status, "pending"),
           gte(tableRequestsTable.createdAt, cooldownSince)
         )
       )
@@ -61,6 +63,14 @@ publicRouter.post("/requests", async (req, res) => {
       type,
       status: "pending",
     }).returning();
+
+    broadcastRealtime("request:created", {
+      id: created.id,
+      tableId: created.tableId,
+      tableNumber: created.tableNumber,
+      type: created.type,
+      status: created.status,
+    });
 
     res.status(201).json(created);
   } catch (err) {
@@ -111,6 +121,13 @@ router.patch("/requests/:id", async (req, res) => {
       res.status(404).json({ error: "Request not found" });
       return;
     }
+    broadcastRealtime("request:updated", {
+      id: updated.id,
+      tableId: updated.tableId,
+      tableNumber: updated.tableNumber,
+      type: updated.type,
+      status: updated.status,
+    });
     res.json(updated);
   } catch (err) {
     req.log.error(err);

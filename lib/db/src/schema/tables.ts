@@ -44,12 +44,43 @@ export const menuItemsTable = pgTable("menu_items", {
   preparationTime: integer("preparation_time").default(15),
   isAvailable: boolean("is_available").notNull().default(true),
   isFeatured: boolean("is_featured").notNull().default(false),
+  trackStock: boolean("track_stock").notNull().default(false),
+  stockCount: integer("stock_count").notNull().default(0),
+  lowStockThreshold: integer("low_stock_threshold").notNull().default(5),
+  modifierOptions: text("modifier_options").notNull().default("[]"),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
 export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id: true });
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
+
+export const ingredientsTable = pgTable("ingredients", {
+  id: serial("id").primaryKey(),
+  nameKu: text("name_ku").notNull(),
+  nameAr: text("name_ar").notNull(),
+  nameEn: text("name_en").notNull(),
+  unit: text("unit").notNull().default("g"),
+  stockQuantity: numeric("stock_quantity", { precision: 12, scale: 3 }).notNull().default("0"),
+  lowStockThreshold: numeric("low_stock_threshold", { precision: 12, scale: 3 }).notNull().default("0"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertIngredientSchema = createInsertSchema(ingredientsTable).omit({ id: true, createdAt: true });
+export type InsertIngredient = z.infer<typeof insertIngredientSchema>;
+export type Ingredient = typeof ingredientsTable.$inferSelect;
+
+export const menuItemIngredientsTable = pgTable("menu_item_ingredients", {
+  id: serial("id").primaryKey(),
+  menuItemId: integer("menu_item_id").notNull().references(() => menuItemsTable.id),
+  ingredientId: integer("ingredient_id").notNull().references(() => ingredientsTable.id),
+  quantityRequired: numeric("quantity_required", { precision: 12, scale: 3 }).notNull(),
+});
+
+export const insertMenuItemIngredientSchema = createInsertSchema(menuItemIngredientsTable).omit({ id: true });
+export type InsertMenuItemIngredient = z.infer<typeof insertMenuItemIngredientSchema>;
+export type MenuItemIngredient = typeof menuItemIngredientsTable.$inferSelect;
 
 export const employeesTable = pgTable("employees", {
   id: serial("id").primaryKey(),

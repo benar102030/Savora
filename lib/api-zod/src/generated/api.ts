@@ -165,6 +165,10 @@ export const ListMenuItemsResponseItem = zod.object({
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
   isFeatured: zod.boolean(),
+  trackStock: zod.boolean(),
+  stockCount: zod.number(),
+  lowStockThreshold: zod.number(),
+  modifierOptions: zod.string(),
   sortOrder: zod.number(),
   category: zod
     .object({
@@ -194,8 +198,13 @@ export const CreateMenuItemBody = zod.object({
   price: zod.number(),
   imageUrl: zod.string().optional(),
   preparationTime: zod.number().optional(),
+  isAvailable: zod.boolean().optional(),
   sortOrder: zod.number().optional(),
   isFeatured: zod.boolean().optional(),
+  trackStock: zod.boolean().optional(),
+  stockCount: zod.number().optional(),
+  lowStockThreshold: zod.number().optional(),
+  modifierOptions: zod.string().optional(),
 });
 
 /**
@@ -219,6 +228,10 @@ export const GetMenuItemResponse = zod.object({
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
   isFeatured: zod.boolean(),
+  trackStock: zod.boolean(),
+  stockCount: zod.number(),
+  lowStockThreshold: zod.number(),
+  modifierOptions: zod.string(),
   sortOrder: zod.number(),
   category: zod
     .object({
@@ -253,6 +266,10 @@ export const UpdateMenuItemBody = zod.object({
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean().optional(),
   isFeatured: zod.boolean().optional(),
+  trackStock: zod.boolean().optional(),
+  stockCount: zod.number().optional(),
+  lowStockThreshold: zod.number().optional(),
+  modifierOptions: zod.string().optional(),
   sortOrder: zod.number().optional(),
 });
 
@@ -270,6 +287,10 @@ export const UpdateMenuItemResponse = zod.object({
   preparationTime: zod.number().optional(),
   isAvailable: zod.boolean(),
   isFeatured: zod.boolean(),
+  trackStock: zod.boolean(),
+  stockCount: zod.number(),
+  lowStockThreshold: zod.number(),
+  modifierOptions: zod.string(),
   sortOrder: zod.number(),
   category: zod
     .object({
@@ -296,7 +317,7 @@ export const DeleteMenuItemParams = zod.object({
  */
 export const ListOrdersQueryParams = zod.object({
   status: zod
-    .enum(["new", "preparing", "ready", "delivered", "cancelled"])
+    .enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"])
     .optional(),
   tableId: zod.coerce.number().optional(),
   date: zod.date().optional(),
@@ -309,8 +330,11 @@ export const ListOrdersResponseItem = zod.object({
   customerPhone: zod.string().optional(),
   customerName: zod.string().optional(),
   notes: zod.string().optional(),
-  status: zod.enum(["new", "preparing", "ready", "delivered", "cancelled"]),
-  paymentMethod: zod.enum(["cash", "online"]),
+  orderType: zod.enum(["dine_in", "takeaway"]).optional(),
+  status: zod.enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"]),
+  paymentMethod: zod.enum(["cash", "fib", "zaincash", "asia_hawala", "online"]),
+  refundStatus: zod.enum(["not_required", "pending", "refunded", "cash_refunded", "failed"]).optional(),
+  refundNote: zod.string().optional(),
   discountCode: zod.string().optional(),
   discountAmount: zod.number().optional(),
   subtotal: zod.number(),
@@ -378,7 +402,8 @@ export const CreateOrderBody = zod.object({
   customerPhone: zod.string().optional(),
   customerName: zod.string().optional(),
   notes: zod.string().optional(),
-  paymentMethod: zod.enum(["cash", "online"]),
+  orderType: zod.enum(["dine_in", "takeaway"]).optional(),
+  paymentMethod: zod.enum(["cash", "fib", "zaincash", "asia_hawala", "online"]),
   discountCode: zod.string().optional(),
   items: zod.array(
     zod.object({
@@ -403,8 +428,11 @@ export const GetOrderResponse = zod.object({
   customerPhone: zod.string().optional(),
   customerName: zod.string().optional(),
   notes: zod.string().optional(),
-  status: zod.enum(["new", "preparing", "ready", "delivered", "cancelled"]),
-  paymentMethod: zod.enum(["cash", "online"]),
+  orderType: zod.enum(["dine_in", "takeaway"]).optional(),
+  status: zod.enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"]),
+  paymentMethod: zod.enum(["cash", "fib", "zaincash", "asia_hawala", "online"]),
+  refundStatus: zod.enum(["not_required", "pending", "refunded", "cash_refunded", "failed"]).optional(),
+  refundNote: zod.string().optional(),
   discountCode: zod.string().optional(),
   discountAmount: zod.number().optional(),
   subtotal: zod.number(),
@@ -471,7 +499,7 @@ export const UpdateOrderStatusParams = zod.object({
 });
 
 export const UpdateOrderStatusBody = zod.object({
-  status: zod.enum(["new", "preparing", "ready", "delivered", "cancelled"]),
+  status: zod.enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"]),
   estimatedTime: zod.number().optional(),
 });
 
@@ -482,8 +510,11 @@ export const UpdateOrderStatusResponse = zod.object({
   customerPhone: zod.string().optional(),
   customerName: zod.string().optional(),
   notes: zod.string().optional(),
-  status: zod.enum(["new", "preparing", "ready", "delivered", "cancelled"]),
-  paymentMethod: zod.enum(["cash", "online"]),
+  orderType: zod.enum(["dine_in", "takeaway"]).optional(),
+  status: zod.enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"]),
+  paymentMethod: zod.enum(["cash", "fib", "zaincash", "asia_hawala", "online"]),
+  refundStatus: zod.enum(["not_required", "pending", "refunded", "cash_refunded", "failed"]).optional(),
+  refundNote: zod.string().optional(),
   discountCode: zod.string().optional(),
   discountAmount: zod.number().optional(),
   subtotal: zod.number(),
@@ -722,8 +753,11 @@ export const GetDashboardResponse = zod.object({
       customerPhone: zod.string().optional(),
       customerName: zod.string().optional(),
       notes: zod.string().optional(),
-      status: zod.enum(["new", "preparing", "ready", "delivered", "cancelled"]),
-      paymentMethod: zod.enum(["cash", "online"]),
+      orderType: zod.enum(["dine_in", "takeaway"]).optional(),
+      status: zod.enum(["pending_approval", "new", "preparing", "ready", "delivered", "cancelled"]),
+      paymentMethod: zod.enum(["cash", "fib", "zaincash", "asia_hawala", "online"]),
+      refundStatus: zod.enum(["not_required", "pending", "refunded", "cash_refunded", "failed"]).optional(),
+      refundNote: zod.string().optional(),
       discountCode: zod.string().optional(),
       discountAmount: zod.number().optional(),
       subtotal: zod.number(),

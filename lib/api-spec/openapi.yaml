@@ -800,6 +800,8 @@ components:
           type: string
         preparationTime:
           type: integer
+        isAvailable:
+          type: boolean
         sortOrder:
           type: integer
       required:
@@ -876,12 +878,15 @@ components:
           type: string
         notes:
           type: string
+        orderType:
+          type: string
+          enum: [dine_in, takeaway]
         status:
           type: string
-          enum: [new, preparing, ready, delivered, cancelled]
+          enum: [pending_approval, new, preparing, ready, delivered, cancelled]
         paymentMethod:
           type: string
-          enum: [cash, online]
+          enum: [cash, fib, zaincash, asia_hawala, online]
         discountCode:
           type: string
         discountAmount:
@@ -927,9 +932,12 @@ components:
           type: string
         notes:
           type: string
+        orderType:
+          type: string
+          enum: [dine_in, takeaway]
         paymentMethod:
           type: string
-          enum: [cash, online]
+          enum: [cash, fib, zaincash, asia_hawala, online]
         discountCode:
           type: string
         items:
@@ -956,7 +964,7 @@ components:
       properties:
         status:
           type: string
-          enum: [new, preparing, ready, delivered, cancelled]
+          enum: [pending_approval, new, preparing, ready, delivered, cancelled]
         estimatedTime:
           type: integer
       required:

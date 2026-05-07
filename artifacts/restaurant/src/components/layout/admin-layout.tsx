@@ -1,5 +1,7 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useCallback, useState } from "react";
 import { Link, useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { BackgroundColorPicker } from "@/components/background-color-picker";
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -9,10 +11,13 @@ import {
   TicketPercent,
   BarChart3,
   ChefHat,
+  Boxes,
+  ClipboardList,
   Globe,
   LogOut,
   UserCircle,
   Menu,
+  RefreshCw,
   X,
   Sparkles,
 } from "lucide-react";
@@ -21,19 +26,24 @@ import { useAuth } from "@/hooks/use-auth";
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
+  const queryClient = useQueryClient();
   const { t, language, setLanguage, isRtl } = useLanguage();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const navItems = [
     { href: "/admin",            label: t("Dashboard"),     icon: LayoutDashboard, roles: ["admin"] },
     { href: "/admin/menu",       label: t("Menu Items"),    icon: UtensilsCrossed, roles: ["admin"] },
+    { href: "/admin/inventory",  label: t("Inventory"),     icon: Boxes,           roles: ["admin"] },
     { href: "/admin/categories", label: t("Categories"),    icon: Tags,            roles: ["admin"] },
     { href: "/admin/tables",     label: t("Tables"),        icon: TableIcon,       roles: ["admin"] },
     { href: "/admin/employees",  label: t("Employees"),     icon: Users,           roles: ["admin"] },
     { href: "/admin/discounts",  label: t("Discounts"),     icon: TicketPercent,   roles: ["admin"] },
     { href: "/admin/reports",    label: t("Reports"),       icon: BarChart3,       roles: ["admin"] },
-    { href: "/kitchen",          label: t("Kitchen Panel"), icon: ChefHat,         roles: ["admin","kitchen","waiter"] },
+    { href: "/admin/operations", label: t("Operations"),    icon: ClipboardList,   roles: ["admin"] },
+    { href: "/kitchen",          label: t("Kitchen Panel"), icon: ChefHat,         roles: ["admin", "kitchen"] },
+    { href: "/employee",         label: t("Waiter Panel"),  icon: UserCircle,      roles: ["admin", "waiter"] },
   ];
 
   const visibleNav = user ? navItems.filter(i => i.roles.includes(user.role)) : navItems;
@@ -50,21 +60,61 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     { value: "en", label: "EN" },
   ];
 
+  const refreshSection = useCallback(async () => {
+    setIsRefreshing(true);
+    window.dispatchEvent(new Event("savora:refresh"));
+    try {
+      await queryClient.invalidateQueries();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [queryClient]);
+
+  const RefreshButton = ({ compact = false }: { compact?: boolean }) => (
+    <button
+      type="button"
+      onClick={refreshSection}
+      disabled={isRefreshing}
+      className={`flex items-center justify-center rounded-xl transition-all duration-200 hover:bg-white/10 hover:text-white disabled:opacity-50 ${
+        compact ? "h-9 w-9 text-slate-400" : "h-9 gap-2 px-3 text-xs font-semibold"
+      }`}
+      style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)", color: "rgba(255,255,255,.45)" }}
+      title={t("Refresh")}
+      aria-label={t("Refresh")}
+    >
+      <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+      {!compact && <span>{t("Refresh")}</span>}
+    </button>
+  );
+
   const SidebarContent = () => (
-    <div className="flex flex-col h-full" style={{ background: "linear-gradient(180deg, #070d1a 0%, #090f1e 60%, #060c16 100%)" }}>
+    <div className="modern-sidebar flex h-full flex-col">
 
       {/* Brand */}
       <div className="h-[72px] flex items-center gap-3 px-5 shrink-0"
         style={{ borderBottom: "1px solid rgba(255,255,255,.05)" }}>
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 relative overflow-hidden"
-          style={{ background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)", boxShadow: "0 4px 16px rgba(245,158,11,.4)" }}>
-          <UtensilsCrossed className="w-5 h-5 text-white relative z-10" />
-        </div>
+        <img
+          src="/savora-logo.jpg"
+          alt="Savora logo"
+          className="w-9 h-9 rounded-xl object-cover shrink-0 ring-1 ring-white/10"
+          style={{ boxShadow: "0 4px 16px rgba(245,158,11,.22)" }}
+        />
         <div className="flex-1 min-w-0">
-          <div className="text-white font-bold text-sm leading-none">QR مطعم</div>
-          <div className="text-xs mt-0.5 flex items-center gap-1" style={{ color: "rgba(245,158,11,.7)" }}>
-            <Sparkles className="w-2.5 h-2.5" />
-            <span>{t("Smart System")}</span>
+          <div
+            className="truncate text-[1.05rem] font-semibold leading-none"
+            style={{
+              fontFamily: 'Georgia, "Times New Roman", serif',
+              letterSpacing: "0.04em",
+              background: "linear-gradient(135deg, #fff4da 0%, #f5c96b 45%, #d08a1a 100%)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+            }}
+          >
+            Savora
+          </div>
+          <div className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-[0.18em]" style={{ color: "rgba(245,158,11,.72)" }}>
+            <Sparkles className="h-2.5 w-2.5" />
+            <span>Taste the Moment</span>
           </div>
         </div>
         <button className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
@@ -117,10 +167,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* Bottom section */}
       <div className="px-3 py-4 space-y-3 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,.05)" }}>
+        <RefreshButton />
 
         {/* Language switcher */}
-        <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)" }}>
+        <div className="flex items-center gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)" }}>
           <Globe className="w-3.5 h-3.5 self-center mx-1.5 shrink-0" style={{ color: "rgba(255,255,255,.25)" }} />
+          <BackgroundColorPicker />
           {langs.map(l => (
             <button
               key={l.value}
@@ -167,7 +219,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex" dir={isRtl ? "rtl" : "ltr"} style={{ background: "hsl(var(--background))" }}>
+    <div className="app-shell min-h-screen flex" dir={isRtl ? "rtl" : "ltr"}>
 
       {/* Mobile overlay */}
       {mobileOpen && (
@@ -198,13 +250,25 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)" }}>
-              <UtensilsCrossed className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="text-white font-bold text-sm">QR مطعم</span>
+            <img
+              src="/savora-logo.jpg"
+              alt="Savora logo"
+              className="w-6 h-6 rounded-lg object-cover shrink-0 ring-1 ring-white/10"
+            />
+            <span
+              className="text-sm font-semibold"
+              style={{
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                letterSpacing: "0.04em",
+                background: "linear-gradient(135deg, #fff4da 0%, #f5c96b 45%, #d08a1a 100%)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+              }}
+            >
+              Savora
+            </span>
           </div>
-          <div className="w-9" />
+          <RefreshButton compact />
         </div>
 
         <div className="p-5 md:p-8">

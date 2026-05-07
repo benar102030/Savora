@@ -19,6 +19,7 @@ router.get("/orders/:id/status", async (req, res) => {
         tableNumber: ordersTable.tableNumber,
         tableId: ordersTable.tableId,
         customerName: ordersTable.customerName,
+        orderType: ordersTable.orderType,
         estimatedTime: ordersTable.estimatedTime,
         total: ordersTable.total,
         createdAt: ordersTable.createdAt,

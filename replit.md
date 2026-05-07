@@ -38,6 +38,14 @@ lib/
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
+## Supabase Setup
+
+- Copy `.env.example` to `.env`
+- Put your Supabase Postgres connection string in `DATABASE_URL` or `SUPABASE_DB_URL`
+- Keep `sslmode=require` in the connection string
+- Run the schema push with `pnpm --filter @workspace/db run push`
+- Start the API server, then run the restaurant frontend
+
 ## DB Schema (lib/db/src/schema/)
 
 - `restaurant_tables` — table number, name, capacity, is_active, qr_code_url

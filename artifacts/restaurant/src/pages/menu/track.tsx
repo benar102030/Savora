@@ -1,14 +1,16 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
+import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import { CustomerLayout } from "@/components/layout/customer-layout";
 import { formatIQD } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
 import {
   CheckCircle2, Clock, ChefHat, Package, UtensilsCrossed,
-  ArrowLeft, RefreshCw, Sparkles, type LucideIcon
+  ArrowLeft, RefreshCw, Sparkles, Star, MessageSquare, PencilLine, type LucideIcon
 } from "lucide-react";
 
-type OrderStatus = "new" | "preparing" | "ready" | "delivered" | "cancelled";
+type OrderStatus = "pending_approval" | "new" | "preparing" | "ready" | "delivered" | "cancelled";
 
 interface TrackingItem {
   id: number;
@@ -25,6 +27,7 @@ interface TrackingOrder {
   status: OrderStatus;
   tableNumber: number;
   tableId: number;
+  orderType?: "dine_in" | "takeaway" | null;
   customerName?: string | null;
   estimatedTime?: number | null;
   total: string;
@@ -40,6 +43,7 @@ const STATUS_META: Record<OrderStatus, {
   colorVar: string;
   bgVar: string;
 }> = {
+  pending_approval: { icon: Clock, colorVar: "#f59e0b", bgVar: "rgba(245,158,11,.15)" },
   new: { icon: Clock, colorVar: "#60a5fa", bgVar: "rgba(96,165,250,.15)" },
   preparing: { icon: ChefHat, colorVar: "#f59e0b", bgVar: "rgba(245,158,11,.15)" },
   ready: { icon: Package, colorVar: "#34d399", bgVar: "rgba(52,211,153,.15)" },
@@ -51,11 +55,16 @@ export default function OrderTrackingPage() {
   const { tableId, orderId } = useParams();
   const [, navigate] = useLocation();
   const { t, getLocalName, isRtl, language } = useLanguage();
+  const { toast } = useToast();
 
   const [order, setOrder] = useState<TrackingOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [rating, setRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) return;
@@ -82,9 +91,18 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     fetchOrder();
-    const interval = setInterval(fetchOrder, 5000);
-    return () => clearInterval(interval);
   }, [fetchOrder]);
+
+  useRealtimeEvents({
+    "order:created": (event) => {
+      const data = JSON.parse(event.data) as { id?: number };
+      if (String(data.id) === orderId) fetchOrder();
+    },
+    "order:updated": (event) => {
+      const data = JSON.parse(event.data) as { id?: number };
+      if (String(data.id) === orderId) fetchOrder();
+    },
+  });
 
   const getItemName = (item: TrackingItem) => {
     if (language === "ku") return item.nameKu || item.nameEn || "";
@@ -94,6 +112,7 @@ export default function OrderTrackingPage() {
 
   const statusLabel = (s: OrderStatus) => {
     const map: Record<OrderStatus, string> = {
+      pending_approval: t("Pending Approval"),
       new: t("New Order"),
       preparing: t("Preparing"),
       ready: t("Ready"),
@@ -104,6 +123,31 @@ export default function OrderTrackingPage() {
   };
 
   const currentStepIndex = order ? STATUS_STEPS.indexOf(order.status) : -1;
+
+  const submitReview = async () => {
+    if (!order || isSubmittingReview) return;
+
+    setIsSubmittingReview(true);
+    try {
+      const response = await fetch(`/api/orders/${order.id}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating,
+          comment: reviewComment.trim() || undefined,
+        }),
+      });
+
+      if (!response.ok) throw new Error("failed");
+
+      setReviewSubmitted(true);
+      toast({ title: t("Review submitted"), description: t("Thank you for your feedback") });
+    } catch {
+      toast({ variant: "destructive", title: t("Review failed"), description: t("Please try again") });
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -145,6 +189,7 @@ export default function OrderTrackingPage() {
   }
 
   const isCancelled = order.status === "cancelled";
+  const canEditOrder = order.status === "pending_approval" || order.status === "new";
   const meta = STATUS_META[order.status];
   const StatusIcon = meta.icon;
 
@@ -174,6 +219,7 @@ export default function OrderTrackingPage() {
                 <div className="text-[10px] flex items-center gap-1" style={{ color: "hsl(var(--muted-foreground))" }}>
                   <Sparkles className="w-2.5 h-2.5" style={{ color: "#f59e0b" }} />
                   {t("Table")} {order.tableNumber}
+                  {order.orderType === "takeaway" && ` · ${t("Takeaway")}`}
                 </div>
               </div>
             </div>
@@ -217,7 +263,25 @@ export default function OrderTrackingPage() {
                 {t("Last updated")}: {lastUpdated.toLocaleTimeString()}
               </p>
             )}
+            {canEditOrder && (
+              <button
+                type="button"
+                onClick={() => navigate(`/menu/${tableId}?editOrder=${order.id}`)}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition-all hover:scale-[1.02] active:scale-[.98]"
+                style={{ background: "linear-gradient(135deg, #60a5fa, #2563eb)", color: "#fff", boxShadow: "0 8px 22px rgba(37,99,235,.28)" }}
+              >
+                <PencilLine className="h-4 w-4" />
+                {t("Edit Order")}
+              </button>
+            )}
           </div>
+
+          {canEditOrder && (
+            <div className="rounded-2xl px-4 py-3 text-xs leading-5"
+              style={{ background: "rgba(96,165,250,.1)", border: "1px solid rgba(96,165,250,.22)", color: "#bfdbfe" }}>
+              {t("You can change this order until the kitchen starts preparing it")}
+            </div>
+          )}
 
           {/* Step progress */}
           {!isCancelled && (
@@ -244,6 +308,7 @@ export default function OrderTrackingPage() {
                   const stepMeta = STATUS_META[step];
                   const StepIcon = stepMeta.icon;
                   const stepLabel: Record<OrderStatus, string> = {
+                    pending_approval: t("Pending Approval"),
                     new: t("New"),
                     preparing: t("Preparing"),
                     ready: t("Ready"),
@@ -332,10 +397,70 @@ export default function OrderTrackingPage() {
             </div>
           </div>
 
+          {order.status === "delivered" && (
+            <div className="rounded-2xl p-5 space-y-4"
+              style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}>
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" style={{ color: "#f59e0b" }} />
+                <div>
+                  <h2 className="text-sm font-bold" style={{ color: "hsl(var(--foreground))" }}>{t("Rate your experience")}</h2>
+                  <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{t("Tell us about the food and service")}</p>
+                </div>
+              </div>
+
+              {reviewSubmitted ? (
+                <div className="rounded-2xl px-4 py-3 text-sm font-medium"
+                  style={{ background: "rgba(52,211,153,.12)", border: "1px solid rgba(52,211,153,.25)", color: "#34d399" }}>
+                  {t("Thank you for your feedback")}
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setRating(value)}
+                        className="p-1.5 rounded-xl transition-all hover:scale-110"
+                        style={{ background: value <= rating ? "rgba(245,158,11,.14)" : "hsl(var(--muted))" }}
+                        aria-label={`${t("Rating")} ${value}`}
+                      >
+                        <Star
+                          className="w-6 h-6"
+                          fill={value <= rating ? "#f59e0b" : "transparent"}
+                          style={{ color: value <= rating ? "#f59e0b" : "hsl(var(--muted-foreground))" }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    value={reviewComment}
+                    onChange={(event) => setReviewComment(event.target.value)}
+                    maxLength={1000}
+                    placeholder={t("Review placeholder")}
+                    className="w-full min-h-24 px-4 py-3 rounded-2xl text-sm outline-none resize-none"
+                    style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={submitReview}
+                    disabled={isSubmittingReview}
+                    className="w-full py-3 rounded-2xl font-semibold text-sm transition-all disabled:opacity-60"
+                    style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff" }}
+                  >
+                    {isSubmittingReview ? t("Processing...") : t("Submit Review")}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Auto-refresh indicator */}
           <div className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(255,255,255,.25)" }}>
             <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#34d399" }} />
-            {t("Auto-refreshing every 5 seconds")}
+            {t("Live updates")}
           </div>
 
           {/* Back to menu */}

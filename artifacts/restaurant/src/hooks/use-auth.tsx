@@ -16,13 +16,14 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (username: string, password: string) => Promise<{ success: boolean; error?: string; role?: UserRole }>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const TOKEN_KEY = "qrmenu_auth_token";
+const USER_KEY = "qrmenu_auth_user";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
@@ -35,13 +36,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (!res.ok) {
         localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
         setState({ user: null, token: null, loading: false });
         return;
       }
       const data = await res.json();
+      localStorage.setItem(USER_KEY, JSON.stringify(data.employee));
       setState({ user: data.employee, token, loading: false });
     } catch {
-      localStorage.removeItem(TOKEN_KEY);
+      const cachedUser = localStorage.getItem(USER_KEY);
+      if (cachedUser) {
+        try {
+          setState({ user: JSON.parse(cachedUser), token, loading: false });
+          return;
+        } catch {
+          localStorage.removeItem(USER_KEY);
+        }
+      }
       setState({ user: null, token: null, loading: false });
     }
   }, []);
@@ -68,8 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, error: data.error || "Login failed" };
       }
       localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.employee));
       setState({ user: data.employee, token: data.token, loading: false });
-      return { success: true };
+      return { success: true, role: data.employee.role as UserRole };
     } catch {
       return { success: false, error: "Network error" };
     }
@@ -77,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
     setState({ user: null, token: null, loading: false });
   }, []);
 

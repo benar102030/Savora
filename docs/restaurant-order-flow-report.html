@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ku" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>ڕاپۆرتی بەرنامەی Restaurant Order Flow</title>
+  <style>
+    @page { size: A4; margin: 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: #172033;
+      background: #fff;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      line-height: 1.75;
+      font-size: 13.5px;
+    }
+    .page { max-width: 900px; margin: 0 auto; }
+    .cover {
+      min-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-bottom: 4px solid #b45309;
+      margin-bottom: 28px;
+    }
+    h1, h2, h3 { color: #111827; margin: 0 0 10px; line-height: 1.45; }
+    h1 { font-size: 32px; color: #92400e; }
+    h2 {
+      font-size: 22px;
+      margin-top: 26px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    h3 { font-size: 17px; margin-top: 18px; color: #374151; }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 6px 0 12px; padding-right: 22px; }
+    li { margin-bottom: 5px; }
+    code {
+      direction: ltr;
+      unicode-bidi: embed;
+      display: inline-block;
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 16px;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 8px;
+      vertical-align: top;
+    }
+    th { background: #f9fafb; color: #111827; }
+    .meta {
+      margin-top: 24px;
+      padding: 14px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 8px;
+    }
+    .note {
+      background: #f8fafc;
+      border-right: 4px solid #b45309;
+      padding: 10px 12px;
+      margin: 12px 0;
+    }
+    .ltr { direction: ltr; unicode-bidi: embed; text-align: left; }
+    .break { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="cover">
+      <h1>ڕاپۆرتی تەواوی بەرنامەی Restaurant Order Flow</h1>
+      <p>سیستەمی داواکاری خواردنی چێشتخانە بە QR Code بۆ کڕیار، چێشتخانە، گارسۆن و بەڕێوەبەر.</p>
+      <div class="meta">
+        <p><strong>ناوی پڕۆژە:</strong> QR Restaurant Ordering System</p>
+        <p><strong>جۆری پڕۆژە:</strong> Web Application / Monorepo</p>
+        <p><strong>ڕێکەوتی ڕاپۆرت:</strong> 2026-04-26</p>
+        <p><strong>شوێنی پڕۆژە:</strong> <code>Restaurant-Order-Flow</code></p>
+      </div>
+    </section>
+
+    <h2>١. پوختەی گشتی</h2>
+    <p>
+      ئەم بەرنامەیە سیستەمێکی تەواوە بۆ چێشتخانە. کڕیار QR ـی سەر مێز دەسکەنێت، لیستی خواردن دەبینێت،
+      خواردن هەڵدەبژێرێت، داشکاندن بەکاردەهێنێت، داواکاری دەنێرێت و دواتر دۆخی داواکاریەکە دەبینێت.
+      لە لایەکی ترەوە کارمەندانی چێشتخانە داواکارییەکان بە شێوەی نوێ، ئامادەکردن، ئامادە و گەیاندن بەڕێوە دەبەن.
+      بەڕێوەبەر دەتوانێت مێز، پۆل، خواردن، کارمەند، داشکاندن و ڕاپۆرتەکان کۆنترۆڵ بکات.
+    </p>
+
+    <h2>٢. تەکنەلۆژیا بەکارهاتووەکان</h2>
+    <table>
+      <tr><th>بەش</th><th>تەکنەلۆژیا</th><th>کاری سەرەکی</th></tr>
+      <tr><td>Frontend</td><td>React, Vite, TypeScript, Tailwind CSS, shadcn/ui, wouter</td><td>دروستکردنی ڕووکار و پەڕەکان</td></tr>
+      <tr><td>Backend</td><td>Express 5, TypeScript, Pino</td><td>API و مامەڵەکردن لەگەڵ داواکارییەکان</td></tr>
+      <tr><td>Database</td><td>PostgreSQL, Drizzle ORM</td><td>هەڵگرتنی زانیارییەکانی مێز، خواردن، داواکاری و کارمەند</td></tr>
+      <tr><td>Validation</td><td>Zod, drizzle-zod</td><td>پشکنینی داتاکانی هاتوو/چوو</td></tr>
+      <tr><td>API Client</td><td>OpenAPI, Orval, React Query</td><td>دروستکردنی hook ـەکانی فرۆنت بۆ بانگکردنی API</td></tr>
+      <tr><td>Package Manager</td><td>pnpm workspaces</td><td>ڕێکخستنی چەند پاکێج لە یەک پڕۆژەدا</td></tr>
+    </table>
+
+    <h2>٣. پێکهاتەی فۆڵدەرەکان</h2>
+    <ul>
+      <li><code>artifacts/restaurant</code>: بەشی ڕووکار؛ هەموو پەڕەکانی admin، kitchen، waiter و customer لێرەدان.</li>
+      <li><code>artifacts/api-server</code>: سێرڤەری Express و route ـەکانی API.</li>
+      <li><code>lib/db</code>: schema ـی داتابەیس و پەیوەندی Drizzle.</li>
+      <li><code>lib/api-spec</code>: فایلەکانی OpenAPI کە وەک سەرچاوەی فەرمی endpoint ـەکان بەکاردێت.</li>
+      <li><code>lib/api-client-react</code>: client ـی React Query کە بە Orval دروستکراوە.</li>
+      <li><code>lib/api-zod</code>: schema ـکانی Zod بۆ پشکنینی داتا.</li>
+      <li><code>supabase</code>: seed و config بۆ داتابەیسی Supabase/Postgres.</li>
+    </ul>
+
+    <h2>٤. ڕێڕەوی کاری کڕیار</h2>
+    <ol>
+      <li>کڕیار QR Code ـی سەر مێزەکە دەسکەنێت و دەچێتە <code>/menu/:tableId</code>.</li>
+      <li>بەرنامە مێزەکە، پۆلەکان و خواردنەکان لە API دەهێنێت.</li>
+      <li>کڕیار خواردن دەخاتە cart، ژمارە زیاد/کەم دەکات و تێبینی بۆ خواردن دەنوسێت.</li>
+      <li>ئەگەر code ـی داشکاندن هەبێت، بە <code>/discounts/validate/:code</code> پشکنین دەکرێت.</li>
+      <li>داواکاری بە <code>POST /orders</code> دەنێردرێت، لەگەڵ ناوی کڕیار، ژمارەی مۆبایل، شێوازی پارەدان و items. شێوازی پارەدان ئێستا <code>cash</code>, <code>fib</code>, <code>zaincash</code>, <code>asia_hawala</code> و <code>online</code>ی کۆن پشتگیری دەکات.</li>
+      <li>دوای ناردن، کڕیار دەتوانێت لە <code>/menu/:tableId/track/:orderId</code> دۆخی داواکاری ببینێت.</li>
+      <li>کڕیار دەتوانێت <code>call_waiter</code> یان <code>request_bill</code> بنێرێت بۆ گارسۆن.</li>
+      <li>فرۆنتێند وەک PWA کار دەکات؛ app shell و GET API ـە سەرەکییەکان لە وێبگەڕدا cache دەکرێن بۆ ئەوەی kitchen/waiter/admin بتوانن داتای دوا جار ببینن کاتێک تۆڕ دەبڕێت.</li>
+      <li>دوای گەیشتنی order بە <code>delivered</code>، کڕیار دەتوانێت بە ئەستێرە و کۆمێنت هەڵسەنگاندن بنێرێت.</li>
+    </ol>
+
+    <h2>٥. پەڕەکانی Frontend</h2>
+    <table>
+      <tr><th>پەڕە</th><th>فایل</th><th>وەسف</th></tr>
+      <tr><td>Login</td><td><code>src/pages/login.tsx</code></td><td>چوونەژوورەوەی admin، kitchen و waiter.</td></tr>
+      <tr><td>Customer Menu</td><td><code>src/pages/menu/[tableId].tsx</code></td><td>بینینی menu، cart، داشکاندن، ناردنی order و داواکاری گارسۆن.</td></tr>
+      <tr><td>Order Tracking</td><td><code>src/pages/menu/track.tsx</code></td><td>پێگیری دۆخی داواکاری: new، preparing، ready، delivered.</td></tr>
+      <tr><td>Kitchen</td><td><code>src/pages/kitchen/index.tsx</code></td><td>پانێڵی چێشتخانە بۆ گۆڕینی دۆخی داواکارییەکان.</td></tr>
+      <tr><td>Waiter</td><td><code>src/pages/waiter/index.tsx</code></td><td>بینینی داواکارییەکان و بانگی مێز/داوای پسووڵە.</td></tr>
+      <tr><td>Admin Dashboard</td><td><code>src/pages/admin/dashboard.tsx</code></td><td>ئامار و پوختەی فرۆشتن، داواکاری و بەشی بەڕێوەبردن.</td></tr>
+      <tr><td>Menu Management</td><td><code>src/pages/admin/menu.tsx</code></td><td>زیادکردن، دەستکاری و سڕینەوەی خواردنەکان.</td></tr>
+      <tr><td>Categories</td><td><code>src/pages/admin/categories.tsx</code></td><td>بەڕێوەبردنی پۆلەکانی خواردن بە ناوی کوردی، عەرەبی و ئینگلیزی.</td></tr>
+      <tr><td>Tables</td><td><code>src/pages/admin/tables.tsx</code></td><td>بەڕێوەبردنی مێزەکان و QR Code.</td></tr>
+      <tr><td>Employees</td><td><code>src/pages/admin/employees.tsx</code></td><td>زیادکردن و بەڕێوەبردنی کارمەندان و role ـەکان.</td></tr>
+      <tr><td>Discounts</td><td><code>src/pages/admin/discounts.tsx</code></td><td>دروستکردنی code ـی داشکاندن بە percentage یان fixed.</td></tr>
+      <tr><td>Reports</td><td><code>src/pages/admin/reports.tsx</code></td><td>ڕاپۆرتی فرۆشتن و خواردنە باوەکان.</td></tr>
+    </table>
+    <h3>PWA و Offline Cache</h3>
+    <ul>
+      <li><code>public/manifest.webmanifest</code>: ناساندنی app بۆ install کردن لە وێبگەڕ/مۆبایل.</li>
+      <li><code>public/sw.js</code>: service worker کە app shell و GET API ـەکانی وەک menu، tables، orders، requests و reports بە network-first cache هەڵدەگرێت.</li>
+      <li><code>src/components/offline-status.tsx</code>: ئاگادارکردنەوەی باری offline بۆ بەکارهێنەر.</li>
+      <li><code>src/lib/offline-queue.ts</code>: گۆڕینی دۆخی order لە kitchen/waiter لە offline دا لە queue دادەنێت و کاتێک تۆڕ دەگەڕێتەوە sync دەکات.</li>
+      <li><code>src/hooks/use-auth.tsx</code>: زانیاری بەکارهێنەری دوا login لە <code>localStorage</code> دەهێڵێتەوە بۆ ئەوەی kitchen/waiter/admin لە offline reload دا دەربنەوە.</li>
+    </ul>
+
+    <h2>٦. ڕێگەکان و پاراستن</h2>
+    <p>
+      فایلی <code>src/App.tsx</code> هەموو route ـەکانی فرۆنت کۆدەکات. پەڕەکانی کڕیار public ـن، بەڵام
+      <code>/admin</code>، <code>/kitchen</code> و <code>/employee</code> بە <code>ProtectedRoute</code> پارێزراون.
+      ئەگەر بەکارهێنەر role ـی دروستی نەبێت، بەرنامە دەیگوازێتەوە بۆ پەڕەی گونجاو.
+    </p>
+    <ul>
+      <li>admin: دەستگەیشتن بە هەموو بەشەکانی بەڕێوەبردن.</li>
+      <li>kitchen: دەستگەیشتن بە پانێڵی چێشتخانە.</li>
+      <li>waiter: دەستگەیشتن بە پانێڵی گارسۆن/کارمەند.</li>
+    </ul>
+
+    <h2 class="break">٧. Backend API</h2>
+    <p>هەموو API ـەکان لە ژێر <code>/api</code> کار دەکەن. route ـەکان لە <code>artifacts/api-server/src/routes</code> ـدان.</p>
+    <table>
+      <tr><th>گرووپ</th><th>Endpoint ـە سەرەکییەکان</th><th>کار</th></tr>
+      <tr><td>Health</td><td><code>GET /healthz</code></td><td>پشکنینی کارکردنی سێرڤەر.</td></tr>
+      <tr><td>Auth</td><td><code>POST /auth/login</code>, <code>GET /auth/me</code></td><td>چوونەژوورەوە، JWT token و ناساندنی بەکارهێنەر.</td></tr>
+      <tr><td>Tables</td><td><code>GET/POST /tables</code>, <code>GET/PUT/DELETE /tables/:id</code></td><td>CRUD ـی مێزەکان.</td></tr>
+      <tr><td>Categories</td><td><code>GET/POST /categories</code>, <code>PUT/DELETE /categories/:id</code></td><td>CRUD ـی پۆلەکان.</td></tr>
+      <tr><td>Menu Items</td><td><code>GET/POST /menu-items</code>, <code>GET /menu-items/popular</code>, <code>GET/PUT/DELETE /menu-items/:id</code></td><td>خواردنەکان، وێنە، نرخ، stock و availability.</td></tr>
+      <tr><td>Orders</td><td><code>GET/POST /orders</code>, <code>GET /orders/:id</code>, <code>PATCH /orders/:id</code>, <code>GET /orders/:id/status</code></td><td>دروستکردن و گۆڕینی دۆخی داواکاری.</td></tr>
+      <tr><td>Requests</td><td><code>POST /requests</code>, <code>GET /requests</code>, <code>PATCH /requests/:id</code></td><td>بانگی گارسۆن و داوای پسووڵە، لەگەڵ cooldown ـی ٢ خولەک.</td></tr>
+      <tr><td>Employees</td><td><code>GET/POST /employees</code>, <code>PUT/DELETE /employees/:id</code></td><td>بەڕێوەبردنی کارمەندان.</td></tr>
+      <tr><td>Discounts</td><td><code>GET/POST /discounts</code>, <code>GET /discounts/validate/:code</code>, <code>DELETE /discounts/:id</code></td><td>داشکاندن، سنووری بەکارهێنان و بەسەرچوون.</td></tr>
+      <tr><td>Reports</td><td><code>GET /reports/today</code>, <code>/summary</code>, <code>/top-items</code>, <code>/dashboard</code>, <code>/export</code></td><td>ڕاپۆرتی فرۆشتن و ئامار.</td></tr>
+      <tr><td>Reviews</td><td><code>POST /orders/:id/review</code>, <code>GET /reports/reviews</code>, <code>GET /reviews</code></td><td>هەڵسەنگاندنی کڕیاران و پوختەی feedback.</td></tr>
+    </table>
+
+    <h2>٨. داتابەیس و خشتەکان</h2>
+    <table>
+      <tr><th>خشتە</th><th>خانە سەرەکییەکان</th><th>وەسف</th></tr>
+      <tr><td><code>restaurant_tables</code></td><td>tableNumber, name, capacity, isActive, qrCode</td><td>زانیاری مێزەکان و QR.</td></tr>
+      <tr><td><code>categories</code></td><td>nameKu, nameAr, nameEn, icon, sortOrder, isActive</td><td>پۆلەکانی خواردن بە ٣ زمان.</td></tr>
+      <tr><td><code>menu_items</code></td><td>categoryId, names, descriptions, price, imageUrl, preparationTime, stock fields</td><td>خواردنەکان، نرخ، وێنە، ئامادەبوون و کۆگاکردن.</td></tr>
+      <tr><td><code>employees</code></td><td>name, role, phone, username, passwordHash, isActive</td><td>کارمەندان و دەسەڵاتەکان.</td></tr>
+      <tr><td><code>discount_codes</code></td><td>code, type, value, maxUses, usedCount, expiresAt</td><td>کۆدی داشکاندن.</td></tr>
+      <tr><td><code>orders</code></td><td>tableId, status, paymentMethod (<code>cash</code>, <code>fib</code>, <code>zaincash</code>, <code>asia_hawala</code>, <code>online</code>), subtotal, total, discountAmount, customer info</td><td>سەرەکیترین خشتەی داواکاری.</td></tr>
+      <tr><td><code>order_items</code></td><td>orderId, menuItemId, quantity, unitPrice, notes</td><td>خواردنەکانی ناو هەر داواکاری.</td></tr>
+      <tr><td><code>order_reviews</code></td><td>orderId, tableId, rating, comment, createdAt</td><td>هەڵسەنگاندنی کڕیاران بۆ order ـە تەواوبووەکان.</td></tr>
+      <tr><td><code>table_requests</code></td><td>tableId, tableNumber, type, status, createdAt</td><td>بانگی گارسۆن و داوای پسووڵە.</td></tr>
+    </table>
+
+    <h2>٩. ڕێڕەوی داواکاری لە ناو سیستەم</h2>
+    <ol>
+      <li>کڕیار order دەنێرێت؛ backend نرخەکان و items و table دەگرێت.</li>
+      <li>order لە خشتەی <code>orders</code> بە status ـی <code>new</code> هەڵدەگیرێت.</li>
+      <li>هەر item لە خشتەی <code>order_items</code> هەڵدەگیرێت.</li>
+      <li>Kitchen panel order ـە نوێیەکان دەبینێت و status دەگۆڕێت بۆ <code>preparing</code> و <code>ready</code>.</li>
+      <li>Waiter یان admin دەتوانێت status بکاتە <code>delivered</code> یان <code>cancelled</code>.</li>
+      <li>Customer tracking بە <code>GET /orders/:id/status</code> دۆخە نوێیەکە دەهێنێت.</li>
+    </ol>
+
+    <h2>١٠. Hook و state ـە گرنگەکان</h2>
+    <ul>
+      <li><code>use-auth.tsx</code>: JWT token لە <code>localStorage</code> هەڵدەگرێت، login/logout دەکات و role ـی بەکارهێنەر دەزانێت.</li>
+      <li><code>use-cart.tsx</code>: cart ـی کڕیار بەڕێوە دەبات، quantity، subtotal، total، discountAmount و discountCode هەژمار دەکات.</li>
+      <li><code>use-language.tsx</code>: پشتگیری زمانی کوردی، عەرەبی و ئینگلیزی دەکات.</li>
+      <li><code>format.ts</code>: نرخەکان بە IQD نیشان دەدات.</li>
+    </ul>
+
+    <h2>١١. تایبەتمەندییە گرنگەکان</h2>
+    <ul>
+      <li>QR-based menu بۆ هەر مێز.</li>
+      <li>Cart و checkout بۆ کڕیار.</li>
+      <li>Order tracking بۆ بینینی دۆخی داواکاری.</li>
+      <li>Kitchen workflow بە status ـەکانی new، preparing، ready، delivered و cancelled.</li>
+      <li>Waiter request بۆ بانگی گارسۆن و داوای bill.</li>
+      <li>Admin CRUD بۆ menu، categories، tables، employees و discounts.</li>
+      <li>Dashboard و reports بۆ فرۆشتن و خواردنە پڕفرۆشەکان.</li>
+      <li>Multi-language fields بۆ کوردی، عەرەبی و ئینگلیزی.</li>
+      <li>Authentication بە username/password و JWT.</li>
+      <li>Seed data بۆ دەستپێکردنی خێرا: پۆل، خواردن، مێز، کارمەند و discount code.</li>
+    </ul>
+
+    <h2>١٢. فەرمانە گرنگەکان</h2>
+    <table>
+      <tr><th>فەرمان</th><th>کار</th></tr>
+      <tr><td class="ltr"><code>pnpm run typecheck</code></td><td>پشکنینی TypeScript لە هەموو پڕۆژەکە.</td></tr>
+      <tr><td class="ltr"><code>pnpm run build</code></td><td>typecheck و build ـی هەموو بەشەکان.</td></tr>
+      <tr><td class="ltr"><code>pnpm --filter @workspace/api-server run dev</code></td><td>هەڵکردنی backend لە local.</td></tr>
+      <tr><td class="ltr"><code>pnpm --filter @workspace/restaurant run dev</code></td><td>هەڵکردنی frontend بە Vite.</td></tr>
+      <tr><td class="ltr"><code>pnpm --filter @workspace/db run push</code></td><td>ناردنی schema بۆ داتابەیس لە development.</td></tr>
+      <tr><td class="ltr"><code>pnpm --filter @workspace/api-spec run codegen</code></td><td>نوێکردنەوەی API client و Zod schema لە OpenAPI.</td></tr>
+    </table>
+
+    <h2>١٣. تێبینییە تەکنیکییەکان</h2>
+    <div class="note">
+      نرخەکان لە PostgreSQL بە جۆری <code>numeric</code> هەڵدەگیرێن، بۆیە لە frontend زۆرجار پێویستە بە
+      <code>Number(price)</code> بکرێنە ژمارە.
+    </div>
+    <ul>
+      <li>Express 5 پێویستی بە شێوازی <code>res.json(); return;</code> هەیە لە شوێنەکانی early response.</li>
+      <li><code>adminAuth</code> ئەگەر <code>ADMIN_API_KEY</code> هەبێت، endpoint ـە ناپابلیکەکان بە <code>x-admin-api-key</code> دەپارێزێت.</li>
+      <li>لە development، ئەگەر داتابەیس بەردەست نەبێت، login ـی ناوخۆیی بۆ admin/kitchen/waiter هەیە.</li>
+      <li>کۆدی request ـی مێز cooldown ـی ٢ خولەکی هەیە بۆ ئەوەی هەمان داواکاری زۆر جار نەنێردرێت.</li>
+    </ul>
+
+    <h2>١٤. کۆتایی</h2>
+    <p>
+      بەرنامەکە بە شێوەیەکی بەربڵاو بەشەکانی کارکردنی چێشتخانە دەگرێتەوە: لە دەستپێکی کڕیار بە QR،
+      تا بەڕێوەبردنی ناوخۆیی لەلایەن kitchen، waiter و admin. پڕۆژەکە بە TypeScript و monorepo ڕێکخراوە،
+      API و داتابەیس و frontend ـی جیاکراوەی هەیە، ئەمەش وای دەکات گەشەپێدان و چاکسازی داهاتوو ئاسانتر بێت.
+    </p>
+  </main>
+</body>
+</html>

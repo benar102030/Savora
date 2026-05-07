@@ -12,6 +12,7 @@ interface CartContextType {
   addItem: (item: MenuItem, quantity?: number, notes?: string) => void;
   removeItem: (menuItemId: number) => void;
   updateQuantity: (menuItemId: number, quantity: number) => void;
+  replaceCart: (items: CartItem[]) => void;
   clearCart: () => void;
   subtotal: number;
   total: number;
@@ -56,6 +57,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const replaceCart = (nextItems: CartItem[]) => {
+    setItems(nextItems);
+    setDiscountAmount(0);
+    setDiscountCode(undefined);
+  };
+
   const clearCart = () => {
     setItems([]);
     setDiscountAmount(0);
@@ -72,6 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addItem,
         removeItem,
         updateQuantity,
+        replaceCart,
         clearCart,
         subtotal,
         total,

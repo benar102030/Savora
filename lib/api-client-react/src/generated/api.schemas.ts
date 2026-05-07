@@ -72,6 +72,11 @@ export interface MenuItem {
   imageUrl?: string;
   preparationTime?: number;
   isAvailable: boolean;
+  isFeatured?: boolean;
+  trackStock: boolean;
+  stockCount: number;
+  lowStockThreshold: number;
+  modifierOptions: string;
   sortOrder: number;
   category?: Category;
 }
@@ -87,7 +92,13 @@ export interface CreateMenuItemBody {
   price: number;
   imageUrl?: string;
   preparationTime?: number;
+  isAvailable?: boolean;
   sortOrder?: number;
+  isFeatured?: boolean;
+  trackStock?: boolean;
+  stockCount?: number;
+  lowStockThreshold?: number;
+  modifierOptions?: string;
 }
 
 export interface UpdateMenuItemBody {
@@ -102,6 +113,11 @@ export interface UpdateMenuItemBody {
   imageUrl?: string;
   preparationTime?: number;
   isAvailable?: boolean;
+  isFeatured?: boolean;
+  trackStock?: boolean;
+  stockCount?: number;
+  lowStockThreshold?: number;
+  modifierOptions?: string;
   sortOrder?: number;
 }
 
@@ -118,6 +134,7 @@ export interface OrderItem {
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 export const OrderStatus = {
+  pending_approval: "pending_approval",
   new: "new",
   preparing: "preparing",
   ready: "ready",
@@ -130,7 +147,17 @@ export type OrderPaymentMethod =
 
 export const OrderPaymentMethod = {
   cash: "cash",
+  fib: "fib",
+  zaincash: "zaincash",
+  asia_hawala: "asia_hawala",
   online: "online",
+} as const;
+
+export type OrderType = (typeof OrderType)[keyof typeof OrderType];
+
+export const OrderType = {
+  dine_in: "dine_in",
+  takeaway: "takeaway",
 } as const;
 
 export interface Order {
@@ -140,8 +167,11 @@ export interface Order {
   customerPhone?: string;
   customerName?: string;
   notes?: string;
+  orderType: OrderType;
   status: OrderStatus;
   paymentMethod: OrderPaymentMethod;
+  refundStatus?: "not_required" | "pending" | "refunded" | "cash_refunded" | "failed";
+  refundNote?: string;
   discountCode?: string;
   discountAmount?: number;
   subtotal: number;
@@ -158,7 +188,18 @@ export type CreateOrderBodyPaymentMethod =
 
 export const CreateOrderBodyPaymentMethod = {
   cash: "cash",
+  fib: "fib",
+  zaincash: "zaincash",
+  asia_hawala: "asia_hawala",
   online: "online",
+} as const;
+
+export type CreateOrderBodyOrderType =
+  (typeof CreateOrderBodyOrderType)[keyof typeof CreateOrderBodyOrderType];
+
+export const CreateOrderBodyOrderType = {
+  dine_in: "dine_in",
+  takeaway: "takeaway",
 } as const;
 
 export type CreateOrderBodyItemsItem = {
@@ -172,6 +213,7 @@ export interface CreateOrderBody {
   customerPhone?: string;
   customerName?: string;
   notes?: string;
+  orderType?: CreateOrderBodyOrderType;
   paymentMethod: CreateOrderBodyPaymentMethod;
   discountCode?: string;
   items: CreateOrderBodyItemsItem[];
@@ -181,6 +223,7 @@ export type UpdateOrderStatusBodyStatus =
   (typeof UpdateOrderStatusBodyStatus)[keyof typeof UpdateOrderStatusBodyStatus];
 
 export const UpdateOrderStatusBodyStatus = {
+  pending_approval: "pending_approval",
   new: "new",
   preparing: "preparing",
   ready: "ready",

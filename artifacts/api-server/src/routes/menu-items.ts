@@ -5,9 +5,11 @@ import {
   CreateMenuItemBody, UpdateMenuItemBody, UpdateMenuItemParams, DeleteMenuItemParams,
   GetMenuItemParams, ListMenuItemsQueryParams
 } from "@workspace/api-zod";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, gt, or } from "drizzle-orm";
+import { clearCache, getCached, setCached } from "../lib/cache";
 
 const router: IRouter = Router();
+const PUBLIC_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const itemSelect = {
   id: menuItemsTable.id,
@@ -23,6 +25,10 @@ const itemSelect = {
   preparationTime: menuItemsTable.preparationTime,
   isAvailable: menuItemsTable.isAvailable,
   isFeatured: menuItemsTable.isFeatured,
+  trackStock: menuItemsTable.trackStock,
+  stockCount: menuItemsTable.stockCount,
+  lowStockThreshold: menuItemsTable.lowStockThreshold,
+  modifierOptions: menuItemsTable.modifierOptions,
   sortOrder: menuItemsTable.sortOrder,
   category: {
     id: categoriesTable.id,
@@ -37,10 +43,23 @@ const itemSelect = {
 
 router.get("/menu-items", async (req, res) => {
   try {
+    const cacheKey = `menu-items:${JSON.stringify(req.query)}`;
+    const cached = getCached<unknown[]>(cacheKey);
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json(cached);
+      return;
+    }
+
     const query = ListMenuItemsQueryParams.parse(req.query);
     const conditions = [];
     if (query.categoryId !== undefined) conditions.push(eq(menuItemsTable.categoryId, query.categoryId));
-    if (query.available !== undefined) conditions.push(eq(menuItemsTable.isAvailable, query.available));
+    if (query.available === true) {
+      conditions.push(eq(menuItemsTable.isAvailable, true));
+      conditions.push(or(eq(menuItemsTable.trackStock, false), gt(menuItemsTable.stockCount, 0))!);
+    } else if (query.available === false) {
+      conditions.push(eq(menuItemsTable.isAvailable, false));
+    }
 
     const items = await db
       .select(itemSelect)
@@ -49,6 +68,8 @@ router.get("/menu-items", async (req, res) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(menuItemsTable.sortOrder);
 
+    setCached(cacheKey, items, PUBLIC_CACHE_TTL_MS);
+    res.setHeader("Cache-Control", "public, max-age=60");
     res.json(items);
   } catch (err) {
     req.log.error(err);
@@ -58,6 +79,13 @@ router.get("/menu-items", async (req, res) => {
 
 router.get("/menu-items/popular", async (req, res) => {
   try {
+    const cached = getCached<unknown[]>("menu-items:popular");
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json(cached);
+      return;
+    }
+
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const rows = await db.execute(sql`
       SELECT
@@ -74,18 +102,26 @@ router.get("/menu-items/popular", async (req, res) => {
         mi.preparation_time AS "preparationTime",
         mi.is_available AS "isAvailable",
         mi.is_featured AS "isFeatured",
+        mi.track_stock AS "trackStock",
+        mi.stock_count AS "stockCount",
+        mi.low_stock_threshold AS "lowStockThreshold",
+        mi.modifier_options AS "modifierOptions",
         mi.sort_order AS "sortOrder",
         COALESCE(SUM(oi.quantity), 0) AS "orderCount"
       FROM menu_items mi
       LEFT JOIN order_items oi ON oi.menu_item_id = mi.id
       LEFT JOIN orders o ON o.id = oi.order_id AND o.created_at >= ${sevenDaysAgo}
       WHERE mi.is_available = true
+        AND (mi.track_stock = false OR mi.stock_count > 0)
       GROUP BY mi.id
       HAVING COALESCE(SUM(oi.quantity), 0) > 0
       ORDER BY "orderCount" DESC
       LIMIT 5
     `);
-    res.json(rows.rows ?? rows);
+    const data = rows.rows ?? rows;
+    setCached("menu-items:popular", data, PUBLIC_CACHE_TTL_MS);
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json(data);
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -106,8 +142,13 @@ router.post("/menu-items", async (req, res) => {
       price: String(body.price),
       imageUrl: body.imageUrl,
       preparationTime: body.preparationTime ?? 15,
+      isAvailable: body.isAvailable ?? true,
       sortOrder: body.sortOrder ?? 0,
       isFeatured: body.isFeatured ?? false,
+      trackStock: body.trackStock ?? false,
+      stockCount: body.stockCount ?? 0,
+      lowStockThreshold: body.lowStockThreshold ?? 5,
+      modifierOptions: body.modifierOptions ?? "[]",
     }).returning();
 
     const [fullItem] = await db
@@ -116,6 +157,7 @@ router.post("/menu-items", async (req, res) => {
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(eq(menuItemsTable.id, item.id));
 
+    clearCache("menu-items:");
     res.status(201).json(fullItem);
   } catch (err) {
     req.log.error(err);
@@ -160,6 +202,10 @@ router.put("/menu-items/:id", async (req, res) => {
     if (body.preparationTime !== undefined) updateData.preparationTime = body.preparationTime;
     if (body.isAvailable !== undefined) updateData.isAvailable = body.isAvailable;
     if (body.isFeatured !== undefined) updateData.isFeatured = body.isFeatured;
+    if (body.trackStock !== undefined) updateData.trackStock = body.trackStock;
+    if (body.stockCount !== undefined) updateData.stockCount = body.stockCount;
+    if (body.lowStockThreshold !== undefined) updateData.lowStockThreshold = body.lowStockThreshold;
+    if (body.modifierOptions !== undefined) updateData.modifierOptions = body.modifierOptions;
     if (body.sortOrder !== undefined) updateData.sortOrder = body.sortOrder;
 
     const [item] = await db.update(menuItemsTable).set(updateData).where(eq(menuItemsTable.id, params.id)).returning();
@@ -174,6 +220,7 @@ router.put("/menu-items/:id", async (req, res) => {
       .leftJoin(categoriesTable, eq(menuItemsTable.categoryId, categoriesTable.id))
       .where(eq(menuItemsTable.id, params.id));
 
+    clearCache("menu-items:");
     res.json(fullItem);
   } catch (err) {
     req.log.error(err);
@@ -184,7 +231,21 @@ router.put("/menu-items/:id", async (req, res) => {
 router.delete("/menu-items/:id", async (req, res) => {
   try {
     const params = DeleteMenuItemParams.parse({ id: Number(req.params.id) });
-    await db.delete(menuItemsTable).where(eq(menuItemsTable.id, params.id));
+    const [item] = await db
+      .update(menuItemsTable)
+      .set({
+        isAvailable: false,
+        isFeatured: false,
+      })
+      .where(eq(menuItemsTable.id, params.id))
+      .returning();
+
+    if (!item) {
+      res.status(404).json({ error: "Menu item not found" });
+      return;
+    }
+
+    clearCache("menu-items:");
     res.status(204).send();
   } catch (err) {
     req.log.error(err);

@@ -31,9 +31,17 @@ node_modules
 /.sass-cache
 /connect.lock
 /coverage
+/.env
+.env.*
+!.env.example
+!**/.env.example
 /libpeerconnection.log
-npm-debug.log
-yarn-error.log
+*.log
+*.out.log
+*.err.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 testem.log
 /typings
 
@@ -47,3 +55,10 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local tunnel/runtime artifacts
+cloudflared*.*
+artifacts/**/cloudflared*.*
+artifacts/**/localtunnel*.*
+artifacts/**/localhostrun*.*
+chrome-pdf-profile-final/

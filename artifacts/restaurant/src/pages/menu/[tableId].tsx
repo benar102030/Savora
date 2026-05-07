@@ -2,22 +2,25 @@ import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import {
   useGetTable, useListCategories, useListMenuItems,
-  useCreateOrder, CreateOrderBodyPaymentMethod
+  useCreateOrder, CreateOrderBodyPaymentMethod, type MenuItem
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import { CustomerLayout } from "@/components/layout/customer-layout";
+import { CategoryIcon } from "@/components/category-icon";
 import { useLanguage } from "@/hooks/use-language";
 import { useCart } from "@/hooks/use-cart";
 import { formatIQD } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Search, ShoppingCart, Plus, Minus, Clock,
   Tag, UtensilsCrossed, X, ChevronRight, Sparkles,
-  BellRing, Receipt, Star, Flame
+  BellRing, Receipt, Star, Flame, Banknote, CreditCard, Landmark, Smartphone, PencilLine, ShoppingBag
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { getPaymentMethodLabel } from "@/lib/payment-methods";
 
 interface PopularItem {
   id: number; categoryId: number; nameKu: string; nameAr: string; nameEn: string;
@@ -28,16 +31,48 @@ interface PopularItem {
 
 const COOLDOWN_MS = 120_000;
 
+interface CheckoutData {
+  customerName: string;
+  customerPhone: string;
+  notes: string;
+  orderType: "dine_in" | "takeaway";
+  paymentMethod: CreateOrderBodyPaymentMethod;
+}
+
+type EditableOrderStatus = "pending_approval" | "new" | "preparing" | "ready" | "delivered" | "cancelled";
+
+interface EditableOrder {
+  id: number;
+  tableId: number;
+  status: EditableOrderStatus;
+  customerPhone?: string | null;
+  customerName?: string | null;
+  notes?: string | null;
+  orderType?: "dine_in" | "takeaway" | null;
+  paymentMethod: CreateOrderBodyPaymentMethod;
+  discountCode?: string | null;
+  discountAmount?: string | number | null;
+  items: Array<{
+    id: number;
+    menuItemId: number;
+    quantity: number;
+    notes?: string | null;
+    menuItem?: MenuItem | null;
+  }>;
+}
+
+const EDITABLE_CUSTOMER_STATUSES: EditableOrderStatus[] = ["pending_approval", "new"];
+
 export default function CustomerMenuPage() {
   const { tableId } = useParams();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const tId = parseInt(tableId || "1");
   const { toast } = useToast();
   const { t, getLocalName, getLocalDescription, isRtl } = useLanguage();
   const {
     items, addItem, updateQuantity, subtotal, total,
     discountAmount, setDiscountAmount, setDiscountCode,
-    discountCode, clearCart,
+    discountCode, clearCart, replaceCart,
   } = useCart();
 
   const { data: table, isLoading: isTableLoading } = useGetTable(tId);
@@ -60,7 +95,19 @@ export default function CustomerMenuPage() {
   const [discountInput, setDiscountInput] = useState("");
   const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
   const [cooldownTick, setCooldownTick] = useState(0);
+  const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null);
+  const [isLoadingEditOrder, setIsLoadingEditOrder] = useState(false);
+  const [isUpdatingOrder, setIsUpdatingOrder] = useState(false);
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const editOrderId = useMemo(() => {
+    const queryString = location.includes("?")
+      ? location.split("?")[1]
+      : window.location.search.replace(/^\?/, "");
+    const value = new URLSearchParams(queryString).get("editOrder");
+    const parsed = value ? Number(value) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }, [location]);
 
   useEffect(() => {
     cooldownRef.current = setInterval(() => setCooldownTick(v => v + 1), 1000);
@@ -108,12 +155,96 @@ export default function CustomerMenuPage() {
   }, [tId, getCooldownRemaining, toast, t]);
   const [discountError, setDiscountError] = useState("");
   const [isValidatingDiscount, setIsValidatingDiscount] = useState(false);
-  const [checkoutData, setCheckoutData] = useState({
+  const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
+  const [customizeQty, setCustomizeQty] = useState(1);
+  const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
+  const [customNote, setCustomNote] = useState("");
+  const [checkoutData, setCheckoutData] = useState<CheckoutData>({
     customerName: "",
     customerPhone: "",
     notes: "",
+    orderType: "dine_in",
     paymentMethod: CreateOrderBodyPaymentMethod.cash,
   });
+
+  const isEditingOrder = Boolean(
+    editOrderId &&
+    editingOrder &&
+    EDITABLE_CUSTOMER_STATUSES.includes(editingOrder.status)
+  );
+  const isSubmittingOrder = createOrder.isPending || isUpdatingOrder;
+
+  useEffect(() => {
+    if (!editOrderId) {
+      setEditingOrder(null);
+      return;
+    }
+
+    let cancelled = false;
+    const loadEditableOrder = async () => {
+      setIsLoadingEditOrder(true);
+      try {
+        const res = await fetch(`/api/orders/${editOrderId}`);
+        if (!res.ok) throw new Error("failed");
+        const data: EditableOrder = await res.json();
+        if (cancelled) return;
+
+        if (data.tableId !== tId) {
+          throw new Error("wrong_table");
+        }
+
+        if (!EDITABLE_CUSTOMER_STATUSES.includes(data.status)) {
+          toast({
+            variant: "destructive",
+            title: t("Unable to edit order"),
+            description: t("Order can no longer be edited"),
+          });
+          navigate(`/menu/${tableId}/track/${data.id}`);
+          return;
+        }
+
+        replaceCart(
+          data.items
+            .filter((item): item is typeof item & { menuItem: MenuItem } => Boolean(item.menuItem))
+            .map((item) => ({
+              menuItem: item.menuItem,
+              quantity: item.quantity,
+              notes: item.notes ?? undefined,
+            }))
+        );
+        setCheckoutData({
+          customerName: data.customerName ?? "",
+          customerPhone: data.customerPhone ?? "",
+          notes: data.notes ?? "",
+          orderType: data.orderType ?? "dine_in",
+          paymentMethod: data.paymentMethod,
+        });
+
+        const explicitDiscount = data.discountCode && !data.discountCode.startsWith("AUTO:")
+          ? data.discountCode
+          : "";
+        setDiscountAmount(Number(data.discountAmount ?? 0));
+        setDiscountCode(explicitDiscount || undefined);
+        setDiscountInput(explicitDiscount);
+        setEditingOrder(data);
+        setCartOpen(true);
+      } catch {
+        if (!cancelled) {
+          toast({
+            variant: "destructive",
+            title: t("Unable to edit order"),
+            description: t("Please try again"),
+          });
+          navigate(`/menu/${tableId}`);
+        }
+      } finally {
+        if (!cancelled) setIsLoadingEditOrder(false);
+      }
+    };
+
+    loadEditableOrder();
+    return () => { cancelled = true; };
+  }, [editOrderId, tableId, tId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (categories?.length && !activeCategory) setActiveCategory(categories[0].id);
@@ -138,6 +269,47 @@ export default function CustomerMenuPage() {
   const featuredItems = useMemo(() => menuItems?.filter(i => (i as typeof i & { isFeatured?: boolean }).isFeatured) ?? [], [menuItems]);
 
   const cartCount = items.reduce((s, i) => s + i.quantity, 0);
+
+  const getModifierOptions = useCallback((item: { modifierOptions?: string }) => {
+    try {
+      const parsed = JSON.parse(item.modifierOptions || "[]");
+      return Array.isArray(parsed)
+        ? parsed.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const openCustomization = useCallback((item: NonNullable<typeof menuItems>[number]) => {
+    setCustomizeItem(item);
+    setCustomizeQty(1);
+    setSelectedModifiers([]);
+    setCustomNote("");
+  }, []);
+
+  const addMenuItemToCart = useCallback((item: NonNullable<typeof menuItems>[number]) => {
+    const modifierOptions = getModifierOptions(item);
+    if (modifierOptions.length > 0) {
+      openCustomization(item);
+      return;
+    }
+    addItem(item);
+    toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 });
+  }, [addItem, getLocalName, getModifierOptions, openCustomization, t, toast]);
+
+  const applyCustomization = useCallback(() => {
+    if (!customizeItem) return;
+    const details: string[] = [];
+    if (selectedModifiers.length > 0) details.push(`Options: ${selectedModifiers.join(", ")}`);
+    if (customNote.trim()) details.push(`Note: ${customNote.trim()}`);
+    addItem(customizeItem, customizeQty, details.join(" | ") || undefined);
+    toast({ title: t("Added to cart"), description: getLocalName(customizeItem), duration: 2000 });
+    setCustomizeItem(null);
+    setCustomizeQty(1);
+    setSelectedModifiers([]);
+    setCustomNote("");
+  }, [addItem, customNote, customizeItem, customizeQty, getLocalName, selectedModifiers, t, toast]);
 
   const handleApplyDiscount = async () => {
     if (!discountInput) return;
@@ -164,17 +336,56 @@ export default function CustomerMenuPage() {
     }
   };
 
-  const handleSubmitOrder = () => {
+  const handleSubmitOrder = async () => {
     if (items.length === 0) return;
+    const payload = {
+      customerName: checkoutData.customerName || undefined,
+      customerPhone: checkoutData.customerPhone || undefined,
+      notes: checkoutData.notes || undefined,
+      orderType: checkoutData.orderType,
+      paymentMethod: checkoutData.paymentMethod,
+      discountCode,
+      items: items.map(i => ({ menuItemId: i.menuItem.id, quantity: i.quantity, notes: i.notes }))
+    };
+
+    if (isEditingOrder && editOrderId) {
+      setIsUpdatingOrder(true);
+      try {
+        const res = await fetch(`/api/orders/${editOrderId}/items`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 409) {
+            toast({
+              variant: "destructive",
+              title: t("Unable to edit order"),
+              description: t("Order can no longer be edited"),
+            });
+            navigate(`/menu/${tableId}/track/${editOrderId}`);
+            return;
+          }
+          throw new Error(data.error || "failed");
+        }
+
+        clearCart();
+        setCartOpen(false);
+        toast({ title: t("Order updated"), description: t("Your order was updated") });
+        navigate(`/menu/${tableId}/track/${editOrderId}`);
+      } catch {
+        toast({ variant: "destructive", title: t("Order failed"), description: t("Please try again") });
+      } finally {
+        setIsUpdatingOrder(false);
+      }
+      return;
+    }
+
     createOrder.mutate({
       data: {
         tableId: tId,
-        customerName: checkoutData.customerName || undefined,
-        customerPhone: checkoutData.customerPhone || undefined,
-        notes: checkoutData.notes || undefined,
-        paymentMethod: checkoutData.paymentMethod,
-        discountCode,
-        items: items.map(i => ({ menuItemId: i.menuItem.id, quantity: i.quantity, notes: i.notes }))
+        ...payload,
       }
     }, {
       onSuccess: (data) => {
@@ -183,7 +394,8 @@ export default function CustomerMenuPage() {
         setCartOpen(false);
         navigate(`/menu/${tableId}/track/${order.id}`);
       },
-      onError: () => {
+      onError: (error) => {
+        console.error("Order submission failed", error);
         toast({ variant: "destructive", title: t("Order failed"), description: t("Please try again") });
       }
     });
@@ -234,7 +446,7 @@ export default function CustomerMenuPage() {
                 </div>
                 <div className="text-[10px] flex items-center gap-1" style={{ color: "hsl(var(--muted-foreground))" }}>
                   <Sparkles className="w-2.5 h-2.5" style={{ color: "#f59e0b" }} />
-                  QR مطعم
+                  Savora
                 </div>
               </div>
             </div>
@@ -249,6 +461,16 @@ export default function CustomerMenuPage() {
               </button>
             )}
           </div>
+
+          {editOrderId && (
+            <div className="mb-3 flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-semibold"
+              style={{ background: "rgba(96,165,250,.12)", border: "1px solid rgba(96,165,250,.25)", color: "#93c5fd" }}>
+              <PencilLine className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isLoadingEditOrder ? t("Loading order") : t("Editing Order")}
+              </span>
+            </div>
+          )}
 
           {/* Search */}
           <div className="relative">
@@ -318,7 +540,7 @@ export default function CustomerMenuPage() {
                           </div>
                         ) : (
                           <button
-                            onClick={() => { addItem(item); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }}
+                            onClick={() => addMenuItemToCart(item)}
                             className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95"
                             style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff" }}>
                             <Plus className="w-3 h-3" />{t("Add")}
@@ -381,7 +603,7 @@ export default function CustomerMenuPage() {
                           <button
                             onClick={() => {
                               const menuItem = menuItems?.find(m => m.id === item.id);
-                              if (menuItem) { addItem(menuItem); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }
+                              if (menuItem) addMenuItemToCart(menuItem);
                             }}
                             className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95"
                             style={{ background: "linear-gradient(135deg, #ef4444, #dc2626)", color: "#fff" }}>
@@ -417,7 +639,7 @@ export default function CustomerMenuPage() {
                     border: "1px solid hsl(var(--border))",
                     color: "hsl(var(--muted-foreground))",
                   }}>
-                  {cat.icon && <span>{cat.icon}</span>}
+                  <CategoryIcon icon={cat.icon} className="h-4 w-4" />
                   {getLocalName(cat)}
                 </button>
               );
@@ -495,9 +717,25 @@ export default function CustomerMenuPage() {
                       )}
 
                       <div className="flex items-center justify-between mt-3">
-                        <div className="flex items-center gap-1 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-                          <Clock className="w-3.5 h-3.5" />
-                          {item.preparationTime} {t("min")}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+                            <Clock className="w-3.5 h-3.5" />
+                            {item.preparationTime} {t("min")}
+                          </div>
+                          {((item as typeof item & { trackStock?: boolean }).trackStock ?? false) && (
+                            <div
+                              className="text-[11px] font-medium"
+                              style={{
+                                color:
+                                  ((item as typeof item & { stockCount?: number }).stockCount ?? 0) <=
+                                  ((item as typeof item & { lowStockThreshold?: number }).lowStockThreshold ?? 5)
+                                    ? "#f59e0b"
+                                    : "hsl(var(--muted-foreground))",
+                              }}
+                            >
+                              Stock: {(item as typeof item & { stockCount?: number }).stockCount ?? 0}
+                            </div>
+                          )}
                         </div>
 
                         {inCart ? (
@@ -517,7 +755,7 @@ export default function CustomerMenuPage() {
                           </div>
                         ) : (
                           <button
-                            onClick={() => { addItem(item); toast({ title: t("Added to cart"), description: getLocalName(item), duration: 2000 }); }}
+                            onClick={() => addMenuItemToCart(item)}
                             className="flex items-center gap-1.5 px-4 py-2 rounded-2xl text-sm font-semibold transition-all duration-200 hover:shadow-lg hover:scale-105 active:scale-95"
                             style={{
                               background: "linear-gradient(135deg, #f59e0b, #d97706)",
@@ -625,9 +863,15 @@ export default function CustomerMenuPage() {
               <div className="flex items-center justify-between px-5 py-4 shrink-0"
                 style={{ borderBottom: "1px solid hsl(var(--border))" }}>
                 <div>
-                  <h2 className="text-xl font-bold" style={{ color: "hsl(var(--foreground))" }}>{t("Your Order")}</h2>
+                  <h2 className="text-xl font-bold" style={{ color: "hsl(var(--foreground))" }}>
+                    {isEditingOrder ? t("Editing Order") : t("Your Order")}
+                  </h2>
                   <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
-                    {table.tableNumber && `${t("Table")} ${table.tableNumber}`}
+                    {isEditingOrder
+                      ? t("Add or remove items before the kitchen starts")
+                      : checkoutData.orderType === "takeaway"
+                        ? t("Takeaway")
+                        : table.tableNumber && `${t("Table")} ${table.tableNumber}`}
                   </p>
                 </div>
                 <button onClick={() => setCartOpen(false)}
@@ -663,6 +907,11 @@ export default function CustomerMenuPage() {
                         <div className="font-semibold text-sm truncate" style={{ color: "hsl(var(--foreground))" }}>
                           {getLocalName(cartItem.menuItem)}
                         </div>
+                        {cartItem.notes && (
+                          <div className="text-xs mt-1 line-clamp-2" style={{ color: "hsl(var(--muted-foreground))" }}>
+                            {cartItem.notes}
+                          </div>
+                        )}
                       </div>
                       <div className="font-bold text-sm shrink-0" style={{ color: "#f59e0b" }}>
                         {formatIQD(Number(cartItem.menuItem.price) * cartItem.quantity)}
@@ -693,6 +942,42 @@ export default function CustomerMenuPage() {
                   {discountError && <p className="text-xs" style={{ color: "#f87171" }}>{discountError}</p>}
                 </div>
 
+                {/* Order type */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {t("Order Type")}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { value: "dine_in" as const, label: t("Dine In"), Icon: UtensilsCrossed },
+                      { value: "takeaway" as const, label: t("Takeaway"), Icon: ShoppingBag },
+                    ].map((option) => {
+                      const selected = checkoutData.orderType === option.value;
+                      const Icon = option.Icon;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setCheckoutData({ ...checkoutData, orderType: option.value })}
+                          className="flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-sm font-semibold transition-all"
+                          style={selected ? {
+                            background: "rgba(245,158,11,.12)",
+                            border: "2px solid rgba(245,158,11,.4)",
+                            color: "#f59e0b",
+                          } : {
+                            background: "hsl(var(--muted))",
+                            border: "2px solid hsl(var(--border))",
+                            color: "hsl(var(--foreground))",
+                          }}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Customer info */}
                 <div className="space-y-3">
                   <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
@@ -700,7 +985,7 @@ export default function CustomerMenuPage() {
                   </label>
                   {[
                     { key: "customerName", label: `${t("Name")} (${t("Optional")})`, type: "text", placeholder: "" },
-                    { key: "customerPhone", label: t("Phone Number"), type: "tel", placeholder: "+964" },
+                    { key: "customerPhone", label: `${t("Phone Number")} (${t("Optional")})`, type: "tel", placeholder: "+964" },
                     { key: "notes", label: t("Special Notes"), type: "text", placeholder: t("Notes placeholder") || "e.g., No onions" },
                   ].map(f => (
                     <div key={f.key} className="space-y-1.5">
@@ -726,10 +1011,13 @@ export default function CustomerMenuPage() {
                     onValueChange={v => setCheckoutData({ ...checkoutData, paymentMethod: v as CreateOrderBodyPaymentMethod })}>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { value: CreateOrderBodyPaymentMethod.cash, label: `💵 ${t("Cash")}` },
-                        { value: CreateOrderBodyPaymentMethod.online, label: `💳 ${t("Online Payment")}` },
+                        { value: CreateOrderBodyPaymentMethod.cash, Icon: Banknote },
+                        { value: CreateOrderBodyPaymentMethod.fib, Icon: Landmark },
+                        { value: CreateOrderBodyPaymentMethod.zaincash, Icon: Smartphone },
+                        { value: CreateOrderBodyPaymentMethod.asia_hawala, Icon: CreditCard },
                       ].map(opt => {
                         const isSelected = checkoutData.paymentMethod === opt.value;
+                        const Icon = opt.Icon;
                         return (
                           <label key={opt.value}
                             className="flex items-center gap-2.5 p-3 rounded-2xl cursor-pointer transition-all duration-200"
@@ -745,8 +1033,9 @@ export default function CustomerMenuPage() {
                               style={{ borderColor: isSelected ? "#f59e0b" : "hsl(var(--border))" }}>
                               {isSelected && <div className="w-2 h-2 rounded-full" style={{ background: "#f59e0b" }} />}
                             </div>
-                            <span className="text-sm font-medium" style={{ color: isSelected ? "#f59e0b" : "hsl(var(--foreground))" }}>
-                              {opt.label}
+                            <Icon className="h-4 w-4 shrink-0" style={{ color: isSelected ? "#f59e0b" : "hsl(var(--muted-foreground))" }} />
+                            <span className="text-sm font-medium leading-tight" style={{ color: isSelected ? "#f59e0b" : "hsl(var(--foreground))" }}>
+                              {getPaymentMethodLabel(opt.value, t)}
                             </span>
                           </label>
                         );
@@ -776,19 +1065,89 @@ export default function CustomerMenuPage() {
                 </div>
                 <button
                   onClick={handleSubmitOrder}
-                  disabled={createOrder.isPending || !checkoutData.customerPhone}
+                  disabled={isSubmittingOrder || items.length === 0}
                   className="w-full py-4 rounded-2xl font-bold text-base transition-all duration-200 disabled:opacity-50"
                   style={{
                     background: "linear-gradient(135deg, #f59e0b, #d97706)",
                     color: "#fff",
                     boxShadow: "0 8px 24px rgba(245,158,11,.3)",
                   }}>
-                  {createOrder.isPending ? t("Processing...") : t("Place Order")}
+                  {isSubmittingOrder ? t("Processing...") : isEditingOrder ? t("Update Order") : t("Place Order")}
                 </button>
               </div>
             </div>
           </div>
         )}
+
+        <Dialog open={customizeItem !== null} onOpenChange={(open) => { if (!open) setCustomizeItem(null); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{customizeItem ? getLocalName(customizeItem) : ""}</DialogTitle>
+            </DialogHeader>
+            {customizeItem && (
+              <div className="space-y-4">
+                {getModifierOptions(customizeItem).length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Options</Label>
+                    <div className="grid gap-2">
+                      {getModifierOptions(customizeItem).map((option) => {
+                        const checked = selectedModifiers.includes(option);
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setSelectedModifiers((current) => checked ? current.filter((entry) => entry !== option) : [...current, option])}
+                            className="px-3 py-2 rounded-xl text-sm text-left transition-all"
+                            style={{
+                              background: checked ? "rgba(245,158,11,.12)" : "hsl(var(--muted))",
+                              border: checked ? "1px solid rgba(245,158,11,.3)" : "1px solid hsl(var(--border))",
+                              color: checked ? "#f59e0b" : "hsl(var(--foreground))",
+                            }}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label>{t("Notes")}</Label>
+                  <textarea
+                    value={customNote}
+                    onChange={(e) => setCustomNote(e.target.value)}
+                    placeholder={t("Notes placeholder")}
+                    className="w-full min-h-24 px-4 py-3 rounded-xl text-sm outline-none"
+                    style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <Label>Quantity</Label>
+                  <div className="flex items-center gap-2 rounded-2xl overflow-hidden" style={{ background: "rgba(245,158,11,.1)", border: "1px solid rgba(245,158,11,.3)" }}>
+                    <button type="button" onClick={() => setCustomizeQty((value) => Math.max(1, value - 1))} className="p-2" style={{ color: "#f59e0b" }}>
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-bold text-sm min-w-[1.5rem] text-center" style={{ color: "#f59e0b" }}>{customizeQty}</span>
+                    <button type="button" onClick={() => setCustomizeQty((value) => value + 1)} className="p-2" style={{ color: "#f59e0b" }}>
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={applyCustomization}
+                  className="w-full px-4 py-3 rounded-2xl text-sm font-semibold"
+                  style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff" }}
+                >
+                  {t("Add")}
+                </button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
 
       </div>
     </CustomerLayout>

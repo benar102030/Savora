@@ -1,13 +1,14 @@
 import { type Request, type Response, type NextFunction } from "express";
 
 const PUBLIC_ROUTES: Array<{ method: string | null; pattern: RegExp }> = [
-  { method: "GET", pattern: /^\/menu-items/ },
-  { method: "GET", pattern: /^\/categories/ },
-  { method: "GET", pattern: /^\/tables/ },
+  { method: "GET", pattern: /^\/menu-items(?:\/popular|\/\d+)?$/ },
+  { method: "GET", pattern: /^\/categories$/ },
+  { method: "GET", pattern: /^\/tables(?:\/\d+)?$/ },
   { method: "GET", pattern: /^\/discounts\/validate/ },
   { method: "POST", pattern: /^\/discounts\/validate/ },
   { method: "POST", pattern: /^\/orders$/ },
   { method: "GET", pattern: /^\/orders/ },
+  { method: "PATCH", pattern: /^\/orders\/\d+\/items$/ },
   { method: null, pattern: /^\/health/ },
 ];
 

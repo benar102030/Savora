@@ -1,11 +1,28 @@
 import { useState, FormEvent } from "react";
+import { BackgroundColorPicker } from "@/components/background-color-picker";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, type Language } from "@/hooks/use-language";
-import { Eye, EyeOff, UtensilsCrossed, Loader2, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  ChefHat,
+  ConciergeBell,
+  Eye,
+  EyeOff,
+  Languages,
+  LayoutDashboard,
+  Loader2,
+  LockKeyhole,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  UtensilsCrossed,
+} from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const { t, language, setLanguage, isRtl } = useLanguage();
+  const [, navigate] = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -18,209 +35,263 @@ export default function LoginPage() {
     setLoading(true);
     const res = await login(username, password);
     setLoading(false);
-    if (!res.success) setError(t("Invalid username or password"));
+
+    if (!res.success) {
+      setError(t("Invalid username or password"));
+      return;
+    }
+
+    if (res.role === "admin") {
+      navigate("/admin");
+      return;
+    }
+
+    if (res.role === "kitchen") {
+      navigate("/kitchen");
+      return;
+    }
+
+    navigate("/employee");
   }
 
   const langs: { value: Language; label: string }[] = [
     { value: "ku", label: "کوردی" },
-    { value: "ar", label: "عربی" },
+    { value: "ar", label: "العربية" },
     { value: "en", label: "EN" },
   ];
 
-  const roles = [
-    { label: "Admin",   sub: t("Full access"),    icon: "⚡", accent: "#f59e0b" },
-    { label: "Kitchen", sub: t("Kitchen panel"),   icon: "🍳", accent: "#3b82f6" },
-    { label: "Waiter",  sub: t("Orders view"),     icon: "🛎️", accent: "#22c55e" },
+  const modules = [
+    { label: t("Dashboard"), icon: LayoutDashboard, tone: "#f59e0b" },
+    { label: t("Kitchen Panel"), icon: ChefHat, tone: "#10b981" },
+    { label: t("Waiter Panel"), icon: ConciergeBell, tone: "#f472b6" },
+    { label: t("Menu Items"), icon: UtensilsCrossed, tone: "#60a5fa" },
   ];
 
   return (
-    <div className="min-h-screen flex" dir={isRtl ? "rtl" : "ltr"}
-      style={{ background: "linear-gradient(160deg, #04080f 0%, #07101e 50%, #030710 100%)" }}>
+    <main className="app-shell min-h-screen overflow-hidden" dir={isRtl ? "rtl" : "ltr"}>
+      <div className="relative min-h-screen px-4 py-5 sm:px-6 lg:px-8">
+        <div className="animate-grid-drift absolute inset-0 opacity-[.06]"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,.95) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.95) 1px, transparent 1px)",
+            backgroundSize: "52px 52px",
+          }}
+        />
 
-      {/* ── Left branding panel ─────────────────────── */}
-      <div className="hidden lg:flex lg:w-[52%] relative flex-col items-center justify-center overflow-hidden">
-
-        {/* Radial glows */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute w-[600px] h-[600px] rounded-full"
-            style={{ top: "20%", left: "5%", background: "radial-gradient(circle, rgba(245,158,11,.12) 0%, transparent 70%)", filter: "blur(40px)" }} />
-          <div className="absolute w-[400px] h-[400px] rounded-full"
-            style={{ bottom: "10%", right: "10%", background: "radial-gradient(circle, rgba(59,130,246,.08) 0%, transparent 70%)", filter: "blur(40px)" }} />
-        </div>
-
-        {/* Subtle grid */}
-        <div className="absolute inset-0 opacity-[.03]"
-          style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
-
-        <div className="relative z-10 flex flex-col items-center gap-10 px-16 text-center max-w-xl">
-          {/* Logo */}
-          <div className="relative">
-            <div className="w-28 h-28 rounded-3xl flex items-center justify-center"
-              style={{ background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)", boxShadow: "0 0 60px rgba(245,158,11,.4), 0 20px 40px rgba(0,0,0,.5)" }}>
-              <UtensilsCrossed className="w-14 h-14 text-white" />
-            </div>
-            <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl flex items-center justify-center"
-              style={{ background: "#22c55e", boxShadow: "0 0 12px rgba(34,197,94,.6)" }}>
-              <ShieldCheck className="w-4 h-4 text-white" />
+        <header className="animate-settle-in relative z-10 mx-auto flex max-w-7xl items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img
+              src="/savora-logo.jpg"
+              alt="Savora logo"
+              className="animate-float-soft h-11 w-11 rounded-lg object-cover ring-1 ring-white/15"
+            />
+            <div>
+              <div className="font-serif text-xl font-semibold leading-none text-white">Savora</div>
+              <div className="mt-1 text-[10px] font-bold uppercase text-amber-200/65">Restaurant OS</div>
             </div>
           </div>
 
-          <div>
-            <h1 className="text-5xl font-black mb-3" style={{ color: "#fff", letterSpacing: "-0.03em" }}>
-              QR <span style={{ background: "linear-gradient(135deg, #f59e0b, #fbbf24)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>مطعم</span>
-            </h1>
-            <p className="text-lg leading-relaxed" style={{ color: "rgba(255,255,255,.4)" }}>
-              {t("Smart restaurant ordering system")}
-            </p>
-          </div>
-
-          {/* Role cards */}
-          <div className="flex gap-3 w-full">
-            {roles.map(r => (
-              <div key={r.label} className="flex-1 rounded-2xl p-4 flex flex-col items-center gap-2 transition-all duration-300 hover:scale-105"
-                style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.07)" }}>
-                <div className="text-2xl">{r.icon}</div>
-                <div className="text-sm font-bold" style={{ color: r.accent }}>{r.label}</div>
-                <div className="text-[10px] text-center leading-tight" style={{ color: "rgba(255,255,255,.3)" }}>{r.sub}</div>
-              </div>
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[.055] p-1 shadow-xl shadow-black/20 backdrop-blur-xl">
+            <Languages className="mx-2 hidden h-4 w-4 text-white/35 sm:block" />
+            <BackgroundColorPicker />
+            {langs.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setLanguage(item.value)}
+                className="rounded-md px-3 py-1.5 text-xs font-black transition"
+                style={language === item.value
+                  ? { background: "linear-gradient(135deg, #f59e0b, #10b981)", color: "#fff" }
+                  : { color: "rgba(255,255,255,.45)" }}
+              >
+                {item.label}
+              </button>
             ))}
           </div>
-        </div>
-      </div>
+        </header>
 
-      {/* ── Right login panel ───────────────────────── */}
-      <div className="flex-1 flex flex-col items-center justify-center relative px-6 py-12">
-
-        {/* Glow behind form */}
-        <div className="absolute pointer-events-none"
-          style={{ width: 400, height: 400, top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "radial-gradient(circle, rgba(245,158,11,.06) 0%, transparent 70%)", filter: "blur(40px)" }} />
-
-        {/* Language switcher */}
-        <div className={`absolute top-6 ${isRtl ? "left-6" : "right-6"} flex gap-1 p-1 rounded-xl`}
-          style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.08)" }}>
-          {langs.map(l => (
-            <button key={l.value} onClick={() => setLanguage(l.value)}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200"
-              style={language === l.value ? { background: "rgba(245,158,11,.2)", color: "#f59e0b" } : { color: "rgba(255,255,255,.35)" }}>
-              {l.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Mobile logo */}
-        <div className="lg:hidden flex flex-col items-center gap-4 mb-10">
-          <div className="w-20 h-20 rounded-3xl flex items-center justify-center"
-            style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", boxShadow: "0 0 40px rgba(245,158,11,.4)" }}>
-            <UtensilsCrossed className="w-10 h-10 text-white" />
-          </div>
-          <h1 className="text-3xl font-black text-white">QR مطعم</h1>
-        </div>
-
-        {/* Form card */}
-        <div className="w-full max-w-sm relative z-10">
-          <div className="rounded-3xl p-8"
-            style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", backdropFilter: "blur(20px)", boxShadow: "0 24px 64px rgba(0,0,0,.5)" }}>
-
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold text-white mb-2" style={{ letterSpacing: "-0.02em" }}>
-                {t("Sign in")}
-              </h2>
-              <p className="text-sm" style={{ color: "rgba(255,255,255,.35)" }}>
-                {t("Enter your credentials to continue")}
-              </p>
+        <section className="relative z-10 mx-auto grid min-h-[calc(100vh-88px)] max-w-7xl items-center gap-8 py-8 lg:grid-cols-[1fr_460px] xl:grid-cols-[1fr_500px]">
+          <div className="hidden lg:block">
+            <div className="animate-fade-lift mb-7 inline-flex items-center gap-2 rounded-lg border border-amber-200/18 bg-amber-200/10 px-3 py-2 text-xs font-black text-amber-100">
+              <Sparkles className="h-4 w-4" />
+              {t("Smart restaurant ordering system")}
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Username */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,.4)" }}>
-                  {t("Username")}
-                </label>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
-                  placeholder={t("Enter username")}
-                  autoComplete="username"
-                  required
-                  className="w-full px-4 py-3.5 rounded-2xl text-white placeholder-slate-600 transition-all duration-200 outline-none"
-                  style={{
-                    background: "rgba(255,255,255,.06)",
-                    border: "1px solid rgba(255,255,255,.1)",
-                    fontSize: "0.9375rem",
-                  }}
-                  onFocus={e => { e.currentTarget.style.borderColor = "rgba(245,158,11,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(245,158,11,.1)"; }}
-                  onBlur={e => { e.currentTarget.style.borderColor = "rgba(255,255,255,.1)"; e.currentTarget.style.boxShadow = "none"; }}
-                />
-              </div>
+            <div className="mt-10 grid max-w-2xl grid-cols-2 gap-3">
+              {modules.map((item, index) => (
+                <div key={item.label} className="animate-fade-lift group rounded-lg border border-white/10 bg-white/[.045] p-4 shadow-2xl shadow-black/20 transition duration-300 hover:-translate-y-1 hover:scale-[1.015] hover:bg-white/[.07]"
+                  style={{ animationDelay: `${180 + index * 70}ms` }}>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border"
+                      style={{ color: item.tone, borderColor: `${item.tone}45`, background: `${item.tone}18` }}>
+                      <item.icon className="animate-icon-pop h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-black text-white">{item.label}</div>
+                      <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-white/8">
+                        <div className="animate-breathe h-full rounded-full" style={{ width: "68%", background: item.tone }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
 
-              {/* Password */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,.4)" }}>
-                  {t("Password")}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPw ? "text" : "password"}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder={t("Enter password")}
-                    autoComplete="current-password"
-                    required
-                    className="w-full px-4 py-3.5 rounded-2xl text-white placeholder-slate-600 transition-all duration-200 outline-none"
-                    style={{
-                      background: "rgba(255,255,255,.06)",
-                      border: "1px solid rgba(255,255,255,.1)",
-                      fontSize: "0.9375rem",
-                      paddingInlineEnd: "3rem",
-                    }}
-                    onFocus={e => { e.currentTarget.style.borderColor = "rgba(245,158,11,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(245,158,11,.1)"; }}
-                    onBlur={e => { e.currentTarget.style.borderColor = "rgba(255,255,255,.1)"; e.currentTarget.style.boxShadow = "none"; }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw(v => !v)}
-                    className="absolute inset-y-0 end-0 flex items-center px-4 transition-colors"
-                    style={{ color: "rgba(255,255,255,.25)" }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,.7)"; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,.25)"; }}
-                  >
-                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+            <div className="animate-fade-lift mt-10 overflow-hidden rounded-lg border border-white/10 bg-black/20 shadow-2xl shadow-black/25 backdrop-blur-xl" style={{ animationDelay: "520ms" }}>
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                <div>
+                  <div className="text-sm font-black text-white">{t("Live floor overview")}</div>
+                  <div className="mt-1 text-xs text-white/38">{t("Today")} · {t("Active Orders")}</div>
+                </div>
+                <div className="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-xs font-black text-emerald-200">
+                  {t("Active")}
                 </div>
               </div>
-
-              {/* Error */}
-              {error && (
-                <div className="px-4 py-3 rounded-2xl text-sm"
-                  style={{ background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.2)", color: "#f87171" }}>
-                  {error}
-                </div>
-              )}
-
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-4 rounded-2xl font-bold text-base transition-all duration-200 flex items-center justify-center gap-2 mt-2"
-                style={{
-                  background: loading ? "rgba(245,158,11,.5)" : "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
-                  color: "#fff",
-                  boxShadow: loading ? "none" : "0 8px 24px rgba(245,158,11,.35)",
-                  transform: loading ? "scale(.98)" : "scale(1)",
-                }}
-                onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.boxShadow = "0 12px 32px rgba(245,158,11,.5)"; }}
-                onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.boxShadow = "0 8px 24px rgba(245,158,11,.35)"; }}
-              >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : t("Sign in")}
-              </button>
-            </form>
-
-            <p className="text-center text-xs mt-6" style={{ color: "rgba(255,255,255,.2)" }}>
-              {t("Contact your admin to get login credentials")}
-            </p>
+              <div className="h-px bg-gradient-to-r from-transparent via-amber-300/70 to-transparent animate-glow-line" />
+              <div className="grid grid-cols-3 gap-px bg-white/10">
+                {[
+                  [t("Today's Revenue"), "1,245,000 IQD"],
+                  [t("Active Orders"), "18"],
+                  [t("Low Stock"), "4"],
+                ].map(([label, value]) => (
+                  <div key={label} className="bg-[#0d1512]/95 p-5">
+                    <div className="text-xs text-white/40">{label}</div>
+                    <div className="mt-2 text-xl font-black text-white">{value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
+
+          <div className="mx-auto w-full max-w-[460px]">
+            <div className="mb-7 text-center lg:hidden">
+              <img
+                src="/savora-logo.jpg"
+                alt="Savora logo"
+                className="animate-float-soft mx-auto h-20 w-20 rounded-lg object-cover ring-1 ring-white/15"
+              />
+              <h1 className="mt-4 font-serif text-3xl font-semibold text-white">Savora</h1>
+              <p className="mt-2 text-sm text-white/45">{t("Smart restaurant ordering system")}</p>
+            </div>
+
+            <div className="animated-border animate-fade-lift relative overflow-hidden rounded-lg border border-white/12 bg-white/[.07] p-1 shadow-2xl shadow-black/40 backdrop-blur-2xl">
+              <div className="animate-quiet-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+              <div className="rounded-md border border-white/8 bg-[#08110f]/80 p-6 sm:p-8">
+                <div className="mb-7 flex items-start justify-between gap-4">
+                  <div>
+                    <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-amber-300/20 bg-amber-300/10 text-amber-200">
+                      <LockKeyhole className="animate-icon-pop h-5 w-5" />
+                    </div>
+                    <h2 className="text-3xl font-black text-white">{t("Sign in")}</h2>
+                    <p className="mt-2 text-sm leading-6 text-white/45">
+                      {t("Enter your credentials to continue")}
+                    </p>
+                  </div>
+                  <div className="hidden rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-right sm:block">
+                    <div className="text-[10px] font-bold uppercase text-white/30">Secure</div>
+                    <div className="mt-1 text-xs font-black text-emerald-200">{t("Full access")}</div>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  <div className="animate-fade-lift" style={{ animationDelay: "120ms" }}>
+                  <Field
+                    label={t("Username")}
+                    icon={<UserRound className="h-4 w-4" />}
+                    isRtl={isRtl}
+                  >
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(event) => setUsername(event.target.value)}
+                      placeholder={t("Enter username")}
+                      autoComplete="username"
+                      required
+                      className={`h-12 w-full rounded-lg border border-white/10 bg-white/[.055] text-sm text-white outline-none transition placeholder:text-white/22 focus:border-amber-300/55 focus:ring-4 focus:ring-amber-300/10 ${isRtl ? "pr-11 pl-4" : "pl-11 pr-4"}`}
+                    />
+                  </Field>
+                  </div>
+
+                  <div className="animate-fade-lift" style={{ animationDelay: "210ms" }}>
+                  <Field
+                    label={t("Password")}
+                    icon={<LockKeyhole className="h-4 w-4" />}
+                    isRtl={isRtl}
+                  >
+                    <input
+                      type={showPw ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={t("Enter password")}
+                      autoComplete="current-password"
+                      required
+                      className={`h-12 w-full rounded-lg border border-white/10 bg-white/[.055] text-sm text-white outline-none transition placeholder:text-white/22 focus:border-amber-300/55 focus:ring-4 focus:ring-amber-300/10 ${isRtl ? "pr-11 pl-12" : "pl-11 pr-12"}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((value) => !value)}
+                      className={`absolute top-1/2 -translate-y-1/2 rounded-md p-2 text-white/35 transition hover:bg-white/10 hover:text-white ${isRtl ? "left-2" : "right-2"}`}
+                      aria-label={showPw ? "Hide password" : "Show password"}
+                    >
+                      {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </Field>
+                  </div>
+
+                  {error && (
+                    <div className="rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">
+                      {error}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-[linear-gradient(135deg,#f59e0b,#10b981)] text-sm font-black text-white shadow-xl shadow-amber-950/25 transition hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-amber-950/35 disabled:translate-y-0 disabled:opacity-60"
+                  >
+                    <span className="animate-press-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/20" />
+                    {loading ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <>
+                        {t("Sign in")}
+                        <ArrowRight className={`animate-micro-wiggle h-4 w-4 transition group-hover:translate-x-1 ${isRtl ? "rotate-180 group-hover:-translate-x-1" : ""}`} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-6 rounded-lg border border-white/10 bg-white/[.035] px-4 py-3 text-center text-xs leading-5 text-white/35">
+                  {t("Contact your admin to get login credentials")}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Field({
+  label,
+  icon,
+  isRtl,
+  children,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  isRtl: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-black uppercase text-white/42">{label}</label>
+      <div className="relative">
+        <div className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-white/30 ${isRtl ? "right-4" : "left-4"}`}>
+          {icon}
         </div>
+        {children}
       </div>
     </div>
   );

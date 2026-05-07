@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import {
   useListOrders, useUpdateOrderStatus, OrderStatus,
-  getListOrdersQueryKey, type UpdateOrderStatusBodyStatus
+  getListOrdersQueryKey, type Order, type UpdateOrderStatusBodyStatus
 } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,11 +9,15 @@ import { formatIQD } from "@/lib/format";
 import { formatDistanceToNow } from "date-fns";
 import {
   ChefHat, CheckCircle2, Clock, XCircle, UtensilsCrossed,
-  Flame, AlertCircle, LogOut, ArrowLeft, BellRing, Receipt, X
+  Flame, AlertCircle, LogOut, ArrowLeft, BellRing, Receipt, X, RefreshCw
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage, type Language } from "@/hooks/use-language";
 import { useAuth } from "@/hooks/use-auth";
+import { useRealtimeEvents } from "@/hooks/use-realtime-events";
+import { BackgroundColorPicker } from "@/components/background-color-picker";
+import { printKitchenTicket } from "@/lib/pos-print";
+import { applyOrderStatusLocally, enqueueOrderStatusUpdate } from "@/lib/offline-queue";
 import { Link } from "wouter";
 
 interface TableRequest {
@@ -23,6 +27,20 @@ interface TableRequest {
   type: "call_waiter" | "request_bill";
   status: "pending" | "done";
   createdAt: string;
+}
+
+const orderListQueryKey = getListOrdersQueryKey();
+
+function getElapsedMinutes(createdAt: string) {
+  return Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
+}
+
+function getTimerTone(order: Order) {
+  const elapsed = getElapsedMinutes(order.createdAt);
+  const estimated = order.estimatedTime ?? 15;
+  if (elapsed > estimated) return { label: "Overdue", color: "#f87171" };
+  if (elapsed >= Math.max(1, estimated - 5)) return { label: "Due Soon", color: "#f59e0b" };
+  return { label: "On Time", color: "#34d399" };
 }
 
 const cols = (t: (k: string) => string) => [
@@ -62,12 +80,49 @@ export default function KitchenPage() {
   const { user, logout, token } = useAuth();
   const playBeepRef = useRef<(() => void) | null>(null);
   const playChimeRef = useRef<(() => void) | null>(null);
-  const [prevIds, setPrevIds] = useState<Set<number>>(new Set());
   const [requests, setRequests] = useState<TableRequest[]>([]);
-  const [prevRequestIds, setPrevRequestIds] = useState<Set<number>>(new Set());
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [, setTimerTick] = useState(0);
 
-  const { data: orders, isLoading } = useListOrders(undefined, { query: { queryKey: getListOrdersQueryKey() } });
+  const { data: orders, isLoading, isFetching, refetch } = useListOrders(undefined, {
+    query: {
+      queryKey: orderListQueryKey,
+    },
+  });
   const updateStatus = useUpdateOrderStatus();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTimerTick((value) => value + 1), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const syncOrderIntoCache = useCallback(async (id?: number) => {
+    if (!id) {
+      await queryClient.invalidateQueries({ queryKey: orderListQueryKey });
+      return null;
+    }
+
+    try {
+      const res = await fetch(`/api/orders/${id}`);
+      if (!res.ok) throw new Error("failed to fetch order");
+      const order = await res.json() as Order;
+
+      queryClient.setQueryData(orderListQueryKey, (current) => {
+        const list = (current as Order[] | undefined) ?? [];
+        const index = list.findIndex((entry) => entry.id === order.id);
+        const next = index >= 0
+          ? list.map((entry) => entry.id === order.id ? order : entry)
+          : [order, ...list];
+
+        return next.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+      });
+
+      return order;
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: orderListQueryKey });
+      return null;
+    }
+  }, [queryClient]);
 
   const fetchRequests = useCallback(async () => {
     if (!token) return;
@@ -78,22 +133,8 @@ export default function KitchenPage() {
       if (!res.ok) return;
       const data: TableRequest[] = await res.json();
       setRequests(data);
-      setPrevRequestIds(prev => {
-        const newIds = new Set(data.map(r => r.id));
-        if (prev.size > 0 && [...newIds].some(id => !prev.has(id))) {
-          playChimeRef.current?.();
-          const newest = data.find(r => !prev.has(r.id));
-          if (newest) {
-            toast({
-              title: `🔔 ${newest.type === "call_waiter" ? t("Call Waiter Request") : t("Bill Request")}`,
-              description: `${t("Table")} ${newest.tableNumber}`,
-            });
-          }
-        }
-        return newIds;
-      });
     } catch { /* silent */ }
-  }, [token, toast, t]);
+  }, [token]);
 
   const dismissRequest = useCallback(async (id: number) => {
     if (!token) return;
@@ -107,16 +148,44 @@ export default function KitchenPage() {
     } catch { /* silent */ }
   }, [token]);
 
-  useEffect(() => {
-    fetchRequests();
-    const iv = setInterval(fetchRequests, 5000);
-    return () => clearInterval(iv);
-  }, [fetchRequests]);
+  const refreshKitchen = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        refetch(),
+        fetchRequests(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [fetchRequests, refetch]);
 
   useEffect(() => {
-    const iv = setInterval(() => queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() }), 8000);
-    return () => clearInterval(iv);
-  }, [queryClient]);
+    fetchRequests();
+  }, [fetchRequests]);
+
+  useRealtimeEvents({
+    "order:created": async (event) => {
+      const data = JSON.parse(event.data) as { id?: number; status?: string };
+      const order = await syncOrderIntoCache(data.id);
+      playBeepRef.current?.();
+      if (order) printKitchenTicket(order, getName);
+    },
+    "order:updated": async (event) => {
+      const data = JSON.parse(event.data) as { id?: number };
+      await syncOrderIntoCache(data.id);
+    },
+    "request:created": (event) => {
+      playChimeRef.current?.();
+      const data = JSON.parse(event.data) as { tableNumber?: number; type?: string };
+      toast({
+        title: `🔔 ${data.type === "call_waiter" ? t("Call Waiter Request") : t("Bill Request")}`,
+        description: data.tableNumber ? `${t("Table")} ${data.tableNumber}` : undefined,
+      });
+      fetchRequests();
+    },
+    "request:updated": fetchRequests,
+  });
 
   useEffect(() => {
     let osc: OscillatorNode | null = null;
@@ -137,6 +206,7 @@ export default function KitchenPage() {
       osc.start();
       playBeepRef.current = () => {
         if (!ctx) return;
+        void ctx.resume();
         g.gain.cancelScheduledValues(ctx.currentTime);
         g.gain.setValueAtTime(1, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
@@ -152,6 +222,7 @@ export default function KitchenPage() {
       chimeOsc.start();
       playChimeRef.current = () => {
         if (!ctx) return;
+        void ctx.resume();
         g2.gain.cancelScheduledValues(ctx.currentTime);
         g2.gain.setValueAtTime(0.8, ctx.currentTime);
         g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
@@ -162,26 +233,27 @@ export default function KitchenPage() {
     return () => { osc?.stop(); chimeOsc?.stop(); ctx?.close(); };
   }, []);
 
-  useEffect(() => {
-    if (!orders) return;
-    const newOnes = orders.filter(o => o.status === OrderStatus.new);
-    const ids = new Set(newOnes.map(o => o.id));
-    setPrevIds(prev => {
-      if (prev.size > 0 && [...ids].some(id => !prev.has(id))) {
-        playBeepRef.current?.();
-        toast({ title: `🔔 ${t("New Order!")}`, description: t("A new order has arrived in the kitchen.") });
-      }
-      return ids;
-    });
-  }, [orders, toast, t]);
-
   const activeOrders = useMemo(() =>
     orders?.filter(o => o.status !== OrderStatus.delivered && o.status !== OrderStatus.cancelled) || [],
     [orders]);
 
   const move = (id: number, status: UpdateOrderStatusBodyStatus) => {
+    queryClient.setQueryData(getListOrdersQueryKey(), (current) =>
+      applyOrderStatusLocally(current as Order[] | undefined, id, status)
+    );
+
+    if (!navigator.onLine) {
+      enqueueOrderStatusUpdate(id, status);
+      toast({ title: t("Queued for sync"), description: `${t("Order")} #${id}` });
+      return;
+    }
+
     updateStatus.mutate({ id, data: { status } }, {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() })
+      onSuccess: (order) => {
+        queryClient.setQueryData(orderListQueryKey, (current) =>
+          ((current as Order[] | undefined) ?? []).map((entry) => entry.id === order.id ? order : entry)
+        );
+      }
     });
   };
 
@@ -192,14 +264,16 @@ export default function KitchenPage() {
     return item.menuItem.nameEn;
   };
 
+  const orderServiceLabel = (order: Order) =>
+    order.orderType === "takeaway" ? t("Takeaway") : `${t("Table")} ${order.tableNumber}`;
+
   const columns = cols(t);
   const langs: { value: Language; label: string }[] = [
     { value: "ku", label: "کوردی" }, { value: "ar", label: "العربية" }, { value: "en", label: "EN" },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col" dir={isRtl ? "rtl" : "ltr"}
-      style={{ background: "linear-gradient(160deg, #070d1a 0%, #0a0f1e 50%, #060b16 100%)" }}>
+    <div className="app-shell min-h-screen flex flex-col" dir={isRtl ? "rtl" : "ltr"}>
 
       {/* Header */}
       <header className="shrink-0 px-5 py-4 flex items-center justify-between"
@@ -227,8 +301,21 @@ export default function KitchenPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={refreshKitchen}
+            disabled={isRefreshing || isFetching}
+            className="h-9 w-9 rounded-xl flex items-center justify-center text-slate-400 transition-all duration-200 hover:text-white hover:bg-white/10 disabled:opacity-50"
+            style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.08)" }}
+            title={t("Refresh")}
+            aria-label={t("Refresh")}
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing || isFetching ? "animate-spin" : ""}`} />
+          </button>
+
           {/* Language */}
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.08)" }}>
+          <div className="flex items-center gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.08)" }}>
+            <BackgroundColorPicker />
             {langs.map(l => (
               <button key={l.value} onClick={() => setLanguage(l.value)}
                 className="px-2 py-1 rounded-lg text-xs font-medium transition-all duration-200"
@@ -309,7 +396,10 @@ export default function KitchenPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 h-full">
             {columns.map(col => {
-              const colOrders = activeOrders.filter(o => o.status === col.status);
+              const colOrders = activeOrders.filter(o =>
+                o.status === col.status ||
+                (col.status === OrderStatus.new && o.status === OrderStatus.pending_approval)
+              );
               return (
                 <div key={col.status} className="flex flex-col rounded-2xl overflow-hidden"
                   style={{ background: "rgba(255,255,255,.02)", border: `1px solid ${col.border}`, boxShadow: `0 0 30px ${col.glow}20` }}>
@@ -337,7 +427,10 @@ export default function KitchenPage() {
                         <p className="text-xs opacity-30 text-white">{t("No orders in this column")}</p>
                       </div>
                     ) : (
-                      colOrders.map(order => (
+                      colOrders.map(order => {
+                        const timerTone = getTimerTone(order);
+                        const elapsedMinutes = getElapsedMinutes(order.createdAt);
+                        return (
                         <div key={order.id}
                           className={`rounded-xl overflow-hidden transition-all duration-200 hover:scale-[1.01] ${col.status === OrderStatus.new ? "animate-pulse-glow" : ""}`}
                           style={{ background: "rgba(255,255,255,.04)", border: `1px solid ${col.border}`, boxShadow: `0 4px 20px rgba(0,0,0,.3)` }}>
@@ -348,7 +441,7 @@ export default function KitchenPage() {
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className="text-white font-bold text-base">
-                                  {t("Table")} {order.tableNumber}
+                                  {orderServiceLabel(order)}
                                 </span>
                                 <span className="text-xs px-2 py-0.5 rounded-full font-bold"
                                   style={{ background: col.bg, color: col.accent, border: `1px solid ${col.border}` }}>
@@ -360,6 +453,11 @@ export default function KitchenPage() {
                                 <span className="text-xs" style={{ color: "rgba(255,255,255,.35)" }}>
                                   {formatDistanceToNow(new Date(order.createdAt), { addSuffix: true })}
                                 </span>
+                              </div>
+                              <div className="mt-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold"
+                                style={{ color: timerTone.color, background: `${timerTone.color}18`, border: `1px solid ${timerTone.color}33` }}>
+                                <Clock className="h-3 w-3" />
+                                {elapsedMinutes} {t("min")} / {order.estimatedTime ?? 15} {t("min")} · {t(timerTone.label)}
                               </div>
                             </div>
                             <div className="text-right">
@@ -445,7 +543,7 @@ export default function KitchenPage() {
                             )}
                           </div>
                         </div>
-                      ))
+                      )})
                     )}
                   </div>
                 </div>
